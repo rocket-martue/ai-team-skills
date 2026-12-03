@@ -35,7 +35,8 @@ git の `glob` の pathspec は、`core.ignorecase` が `true` の Windows で�
 - `icase` を付ける理由を、`glob` の理由の隣に1つ書く。そろえるのは ASCII の英字だけ、とも書く
 - `secretPatterns` の話は、下の箇条に分ける
   - 同じ形 `':(glob,icase,exclude)<パターン>'` で足す。読む場所は、健さんのスキルと同じ言い方で書く（作業の根とメインのチェックアウトの根）
-  - `**/` と最後の `/**` 以外の `**` は、`*` にしたものと `*/**/*` にしたものの2つに開いて足す
+  - `**/` と最後の `/**` 以外の `**` を含むパターンは、pathspec に写さない。先に名前だけを出し、当たる名前を `':(exclude,literal)<名前>'` で1つずつ外す
+    - 最初は「`*` にしたものと `*/**/*` にしたものの2つに開く」と書いた。`x**/y` の `xy`（自分で見つけた）と、`**` が複数あるパターン（健さんの1巡目。`**.secret**` で `private/key.secret` が残る）で漏れるので、開き方をやめた
 
 ## やらないこと
 
@@ -51,14 +52,16 @@ git の `glob` の pathspec は、`core.ignorecase` が `true` の Windows で�
 - 作業ツリーで `.ENV` を書き換え、未追跡の `sub/.Env.New` を作って、`git diff HEAD --name-only` と `git status --porcelain -uall` に同じ除外を付けると、どちらも何も出ない（`git status` は、除外を付けなければ2つとも出る）
 - `top.pem`・`deep/dir/Key.PEM`・`secretsX.txt`・`secretsdir/in/f.txt`・`a/zb`・`a/x/y/qb` を足して、`**.pem`・`secrets**`・`a/**b` を確かめた（`git ls-files` で）
   - そのまま渡すと、`deep/dir/Key.PEM` と `a/x/y/qb` が残る
-  - 2つに開いて渡すと、6つとも外れる
+- `private/key.secret`・`xy`・`xfoo/y` を足して、名前を先に出す形を確かめた
+  - `git diff --name-only` で名前を出し、`':(exclude,literal)private/key.secret'` のように1つずつ付けると、3つとも外れる。既定の例（`(glob,icase,exclude)`）と一緒に付けても効く
+  - 未追跡の `private/new.secret` も、`git status --porcelain -uall` に同じ形を付けると出ない
 - `É.txt` は、`':(glob,icase,exclude)**/é.txt'` では外れない
 - `.md` だけの直しなので、README の「このリポジトリで打つチェックコマンド」に当たるものは無い
 
 分かっている限界：
 
 - 名前に ASCII 以外の英字があり、大文字小文字が違うときは、`icase` でも外れない（定義に書いた）
-- `x**/y` のように、名前の途中から始まる `**/` は、ガードは `xy` にも当てるが、2つに開いた形（`x*/y` と `x*/**/*/y`）では `xy` が外れない。そういう書き方の `secretPatterns` は見たことがなく、定義には書いていない
+- 名前を先に出す形は、当たるかどうかを藤さんが目で判定する。迷ったら当たる側に倒す、と定義に書いた
 
 ## 完了条件
 
