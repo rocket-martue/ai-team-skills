@@ -10,7 +10,7 @@
 
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { CONFIG_CANDIDATES, forPath, gitRoots, isSecretPath, readConfig, toSlash } from '../hooks/ai-team-config.mjs';
+import { CONFIG_CANDIDATES, forPath, gitRoots, isLink, isSecretPath, readConfig, toSlash } from '../hooks/ai-team-config.mjs';
 
 // 差分の出力の上限（超えたら git の失敗として止める）
 const MAX_BUFFER = 512 * 1024 * 1024;
@@ -151,7 +151,8 @@ for (let i = 0; i < entries.length; i++) {
 const secrets = [...new Set(names)].filter((p) => isSecretPath(toSlash(p), extra));
 const secretSet = new Set(secrets);
 const pathspec = ['--', '.', ...secrets.map((p) => `:(exclude,literal)${p}`)];
-const DIFF = ['-c', 'core.quotePath=false', 'diff', '--no-ext-diff', '--no-textconv', '--no-color'];
+const DIFF = ['-c', 'core.quotePath=false', 'diff', '--no-ext-diff', '--no-textconv', '--no-color', '--submodule=short'];
+// --submodule=short：diff.submodule=diff の設定があっても、サブモジュールの中の差分を出さない（中の名前は集めていないため。健さんのラッパーと同じ）
 
 // 先に2つとも取ってから出す（片方が失敗したら、何も出さずに止める）
 const committed = git([...DIFF, `${base}...HEAD`, ...pathspec], top);
@@ -169,5 +170,6 @@ out(`\n== git diff ${base}...HEAD ==\n`);
 out(committed);
 out('\n== git diff HEAD（未コミット。ステージ済みも入る） ==\n');
 out(uncommitted);
-out('\n== 未追跡のファイル（Read で読む） ==\n');
-out(untracked.filter((p) => !secretSet.has(p)).map((p) => `${p}\n`).join(''));
+out('\n== 未追跡のファイル（Read で読む。リンクは出していない） ==\n');
+// リンク（シンボリックリンク）は出さない。見た目の名前が当たらなくても、リンクの先が秘密情報のことがあるため
+out(untracked.filter((p) => !secretSet.has(p) && !isLink(path.join(top, p))).map((p) => `${p}\n`).join(''));

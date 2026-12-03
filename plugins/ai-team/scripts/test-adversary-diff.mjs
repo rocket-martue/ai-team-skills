@@ -4,7 +4,7 @@
 // 秘密情報のファイルには「SECRET-」で始まる印を書き、出力に出ないことを見る。依存なし。
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -94,6 +94,14 @@ try {
 	write(repo, 'private/new.txt', 'SECRET-UNTRACKED\n');
 	write(repo, 'untracked/plain.txt', 'NORMAL-UNTRACKED-BODY\n');
 
+	// 未追跡のリンク（秘密情報を指す）。Windows で権限が無くて作れなければ、確かめを飛ばす
+	let linked = true;
+	try {
+		symlinkSync(path.join(repo, '.env'), path.join(repo, 'preview.txt'));
+	} catch {
+		linked = false;
+	}
+
 	const r = run(repo, 'main');
 	const [excluded = '', committed = '', uncommitted = '', untracked = ''] = sections(r.out);
 
@@ -104,6 +112,12 @@ try {
 	check('ふつうのファイルの差分は出る（未コミット）', uncommitted.includes('NORMAL-UNCOMMITTED'));
 	check('未追跡のふつうのファイルは、名前だけ出る', untracked.includes('untracked/plain.txt') && !r.out.includes('NORMAL-UNTRACKED-BODY'));
 	check('未追跡の秘密情報は、未追跡の一覧に出ない', !untracked.includes('private/new.txt'));
+
+	if (linked) {
+		check('未追跡のリンクは、未追跡の一覧に出ない', !untracked.includes('preview.txt'));
+	} else {
+		console.log('skip 未追跡のリンク（この環境ではリンクを作れない）');
+	}
 
 	for (const name of ['private/key.txt', 'private/鍵.json', 'private/token.json', 'private/new.txt', 'solo', 'p/鍵.json', 'deep/dir/key.pem', 'sub/wp-config.php', '.env']) {
 		check(`外したパスに出る：${name}`, excluded.split('\n').includes(name));
@@ -181,6 +195,19 @@ try {
 	git(repo3, 'commit', '-q', '-m', 'work');
 	const bom = run(repo3, 'main');
 	check('名前の頭が U+FEFF：外れる', bom.status === 0 && !bom.out.includes('SECRET-') && sections(bom.out)[0].includes('﻿bom.txt'));
+
+	// diff.submodule=diff の設定があっても、サブモジュールの中の差分は出ない
+	const inner = path.join(sandbox, 'inner');
+	mkdirSync(inner);
+	git(inner, 'init', '-q', '-b', 'main');
+	write(inner, '.env', 'SECRET-SUBMODULE\n');
+	git(inner, 'add', '-A', '-f');
+	git(inner, 'commit', '-q', '-m', 'inner');
+	git(repo3, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', inner, 'mod');
+	git(repo3, 'commit', '-q', '-m', 'submodule');
+	git(repo3, 'config', 'diff.submodule', 'diff');
+	const sub = run(repo3, 'main');
+	check('サブモジュールの中の差分は出ない（diff.submodule=diff でも）', sub.status === 0 && !sub.out.includes('SECRET-') && sub.out.includes('mod'));
 
 	const dash = run(repo, '--output=x');
 	check('比べるブランチが - で始まる：終了コード 1 で、何も出さない', dash.status === 1 && dash.out === '');
