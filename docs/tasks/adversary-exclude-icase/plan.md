@@ -21,7 +21,10 @@ git の `glob` の pathspec は、`core.ignorecase` が `true` の Windows で�
   - `(glob,icase,exclude)` にすると、`normal.txt` だけが残る
 - 編集のガード（`plugins/ai-team/hooks/ai-team-config.mjs` の `forMatch`）は、Windows と Mac ではパスとグロブを小文字にそろえてから照らす。Linux ではそろえない
   - `icase` をいつも付けると、Linux ではガードより広く外すことになる。外しすぎる側なので、そのままにする
-- `secretPatterns` のグロブ（`globToRegExp`）は、根から当てる形で、`**/`・`/**`・`*`・`?` だけを使う。git の `glob` の pathspec にそのまま渡せる
+- `secretPatterns` のグロブ（`globToRegExp`）は、根から当てる形。`**/`・最後の `/**`・`*`・`?` は、git の `glob` の pathspec と同じ意味になる
+- それ以外の `**`（`**.pem`・`a/**b` など）は、意味が違う（藤さんの指摘で分かった。最初の版は「そのまま渡せる」と書いていて誤り）。ガードは `/` をまたいで当て（`ai-team-config.mjs` の212〜214行目）、git は `*` と同じに扱う
+- git の `icase` がそろえるのは ASCII の英字だけ。ガードの `toLowerCase()` は ASCII 以外もそろえる
+- 藤さんの定義は、`secretPatterns` を読む場所を書いていなかった。ガードと健さんのラッパーは、作業の根とメインのチェックアウトの根の両方を読む（`skills/codex/SKILL.md`）
 - `origin/main` を `glob,exclude` で grep した範囲では、秘密情報を外して差分を取る書き方は、この1か所だけ
 
 ## やること
@@ -29,8 +32,10 @@ git の `glob` の pathspec は、`core.ignorecase` が `true` の Windows で�
 ### 1. `plugins/ai-team/agents/adversary.md`（21行目）
 
 - 除外の例の4つを `(glob,icase,exclude)` にする
-- `secretPatterns` も、同じ形 `':(glob,icase,exclude)<パターン>'` で足すと書く
-- `icase` を付ける理由を、`glob` の理由の隣に1つ書く
+- `icase` を付ける理由を、`glob` の理由の隣に1つ書く。そろえるのは ASCII の英字だけ、とも書く
+- `secretPatterns` の話は、下の箇条に分ける
+  - 同じ形 `':(glob,icase,exclude)<パターン>'` で足す。読む場所は、健さんのスキルと同じ言い方で書く（作業の根とメインのチェックアウトの根）
+  - `**/` と最後の `/**` 以外の `**` は、`*` にしたものと `*/**/*` にしたものの2つに開いて足す
 
 ## やらないこと
 
@@ -40,8 +45,20 @@ git の `glob` の pathspec は、`core.ignorecase` が `true` の Windows で�
 
 ## 確かめ
 
-- 上の仮のリポジトリで、直した後の例のとおりに `git diff <比べる先>...HEAD`・`git diff HEAD`・`git status --porcelain -uall` を打ち、大文字小文字の違う名前の秘密情報のファイルが出ないこと
+上の仮のリポジトリで打った結果（2026-12-03）：
+
+- 定義から取り出した例のとおりに `git diff <比べる先>...HEAD --name-only` を打つと、`normal.txt` だけが残る
+- 作業ツリーで `.ENV` を書き換え、未追跡の `sub/.Env.New` を作って、`git diff HEAD --name-only` と `git status --porcelain -uall` に同じ除外を付けると、どちらも何も出ない（`git status` は、除外を付けなければ2つとも出る）
+- `top.pem`・`deep/dir/Key.PEM`・`secretsX.txt`・`secretsdir/in/f.txt`・`a/zb`・`a/x/y/qb` を足して、`**.pem`・`secrets**`・`a/**b` を確かめた（`git ls-files` で）
+  - そのまま渡すと、`deep/dir/Key.PEM` と `a/x/y/qb` が残る
+  - 2つに開いて渡すと、6つとも外れる
+- `É.txt` は、`':(glob,icase,exclude)**/é.txt'` では外れない
 - `.md` だけの直しなので、README の「このリポジトリで打つチェックコマンド」に当たるものは無い
+
+分かっている限界：
+
+- 名前に ASCII 以外の英字があり、大文字小文字が違うときは、`icase` でも外れない（定義に書いた）
+- `x**/y` のように、名前の途中から始まる `**/` は、ガードは `xy` にも当てるが、2つに開いた形（`x*/y` と `x*/**/*/y`）では `xy` が外れない。そういう書き方の `secretPatterns` は見たことがなく、定義には書いていない
 
 ## 完了条件
 
