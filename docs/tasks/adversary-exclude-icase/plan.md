@@ -21,8 +21,10 @@ git の `glob` の pathspec は、`core.ignorecase` が `true` の Windows で�
   - `(glob,icase,exclude)` にすると、`normal.txt` だけが残る
 - 編集のガード（`plugins/ai-team/hooks/ai-team-config.mjs` の `forMatch`）は、Windows と Mac ではパスとグロブを小文字にそろえてから照らす。Linux ではそろえない
   - `icase` をいつも付けると、Linux ではガードより広く外すことになる。外しすぎる側なので、そのままにする
-- `secretPatterns` のグロブ（`globToRegExp`）は、根から当てる形。`**/`・最後の `/**`・`*`・`?` は、git の `glob` の pathspec と同じ意味になる
-- それ以外の `**`（`**.pem`・`a/**b` など）は、意味が違う（藤さんの指摘で分かった。最初の版は「そのまま渡せる」と書いていて誤り）。ガードは `/` をまたいで当て（`ai-team-config.mjs` の212〜214行目）、git は `*` と同じに扱う
+- `secretPatterns` のグロブ（`globToRegExp`）は、git の `glob` の pathspec と意味が違う（最初の版は「そのまま渡せる」と書いていて誤り。藤さんと健さんの指摘で分かった）
+  - `**/` と最後の `/**` 以外の `**`（`**.pem`・`a/**b` など）：ガードは `/` をまたいで当て、git は `*` と同じに扱う
+  - 最後の `/**`：ガードはそのもの自身にも当て、git は当てない
+  - `?`：ガードはコードポイント1つに当て、git は ASCII 以外の1文字に当てない
 - git の `icase` がそろえるのは ASCII の英字だけ。ガードの `toLowerCase()` は ASCII 以外もそろえる
 - 藤さんの定義は、`secretPatterns` を読む場所を書いていなかった。ガードと健さんのラッパーは、作業の根とメインのチェックアウトの根の両方を読む（`skills/codex/SKILL.md`）
 - `origin/main` を `glob,exclude` で grep した範囲では、秘密情報を外して差分を取る書き方は、この1か所だけ
@@ -33,10 +35,10 @@ git の `glob` の pathspec は、`core.ignorecase` が `true` の Windows で�
 
 - 除外の例の4つを `(glob,icase,exclude)` にする
 - `icase` を付ける理由を、`glob` の理由の隣に1つ書く。そろえるのは ASCII の英字だけ、とも書く
-- `secretPatterns` の話は、下の箇条に分ける
-  - 同じ形 `':(glob,icase,exclude)<パターン>'` で足す。読む場所は、健さんのスキルと同じ言い方で書く（作業の根とメインのチェックアウトの根）
-  - `**/` と最後の `/**` 以外の `**` を含むパターンは、pathspec に写さない。先に名前だけを出し、当たる名前を `':(exclude,literal)<名前>'` で1つずつ外す
-    - 最初は「`*` にしたものと `*/**/*` にしたものの2つに開く」と書いた。`x**/y` の `xy`（自分で見つけた）と、`**` が複数あるパターン（健さんの1巡目。`**.secret**` で `private/key.secret` が残る）で漏れるので、開き方をやめた
+- `secretPatterns` の話は、下の箇条1つに分ける
+  - 読む場所は、健さんのスキルと同じ言い方で書く（作業の根とメインのチェックアウトの根）
+  - **pathspec に写さない。** 先に名前だけを出し、当たる名前を `':(exclude,literal)<名前>'` で1つずつ外す。当て方は、定義に書き写さず、ガードの `globToRegExp` と `forMatch` を指す
+  - ここまでの経緯：「同じ形で足す」（最初の版）→「一部の `**` は2つに開く」（藤さんの指摘の後）→「一部の `**` だけ名前を先に出す」（健さんの1巡目の後）と、写し方の例外を足してきた。健さんの2巡目で、最後の `/**` と `?` でも意味が違うと分かったので、写すこと自体をやめた
 
 ## やらないこと
 
@@ -56,11 +58,12 @@ git の `glob` の pathspec は、`core.ignorecase` が `true` の Windows で�
   - `git diff --name-only` で名前を出し、`':(exclude,literal)private/key.secret'` のように1つずつ付けると、3つとも外れる。既定の例（`(glob,icase,exclude)`）と一緒に付けても効く
   - 未追跡の `private/new.secret` も、`git status --porcelain -uall` に同じ形を付けると出ない
 - `É.txt` は、`':(glob,icase,exclude)**/é.txt'` では外れない
+- ファイル `privfile` は `':(glob,icase,exclude)privfile/**'` では外れない。`p/鍵.json` は `':(glob,icase,exclude)p/?.json'` では外れない
 - `.md` だけの直しなので、README の「このリポジトリで打つチェックコマンド」に当たるものは無い
 
 分かっている限界：
 
-- 名前に ASCII 以外の英字があり、大文字小文字が違うときは、`icase` でも外れない（定義に書いた）
+- 既定の4つの名前で、ASCII 以外の英字の大文字小文字が違うことは無いが、`icase` がそろえるのは ASCII だけ（定義に書いた）
 - 名前を先に出す形は、当たるかどうかを藤さんが目で判定する。迷ったら当たる側に倒す、と定義に書いた
 
 ## 完了条件

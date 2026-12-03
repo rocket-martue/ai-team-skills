@@ -19,8 +19,7 @@ model: fable
 
 - 計画書のパス：計画書と、計画が触るコード・相手側（ほかのリポジトリ・API）を実際に読む
 - 比べるブランチ（例：`origin/main`）：差分は自分で打って読む。`git diff <比べるブランチ>...HEAD` と、未コミットがあれば `git diff HEAD`（ステージ済みも入る）・`git status --porcelain -uall`（未追跡のファイルは Read で読む）。どれも秘密情報のパスは外して打つ（例：`-- . ':(glob,icase,exclude)**/.env*' ':(glob,icase,exclude)**/.dev.vars' ':(glob,icase,exclude)**/.kv/**' ':(glob,icase,exclude)**/wp-config.php'`。`glob` を付けないと `**/` が根の直下に当たらず、`icase` を付けないと大文字小文字の違う名前（`.ENV` など）が外れない。`icase` がそろえるのは ASCII の英字だけ）
-  - `secretPatterns` も、同じ形 `':(glob,icase,exclude)<パターン>'` で足す。読むのは、作業の根とメインのチェックアウトの根の `.claude/ai-team.json`（無ければ `repo-files/claude/ai-team.json`）の全部
-  - `secretPatterns` のうち、`**/`（先頭か `/` の直後）と最後の `/**` 以外の `**`（`**.pem`・`a/**b` など）を含むパターンは、pathspec に写さない（ガードは `/` をまたいで当てるが、git では `*` と同じで `/` をまたがない）。先に `--name-only`（と `git status --porcelain -uall`）で名前だけを出し、そのパターンに当たる名前（`**` は `/` をまたいで0文字以上。大文字小文字は区別しない。迷ったら当たる側に倒す）を、`':(exclude,literal)<名前>'` で1つずつ外す
+  - `secretPatterns`（作業の根とメインのチェックアウトの根の `.claude/ai-team.json`。無ければ `repo-files/claude/ai-team.json`。その全部）は、pathspec に写さない。グロブの意味が、ガードと git で違うため（`**`・最後の `/**`・`?`・大文字小文字）。先に `--name-only`（と `git status --porcelain -uall`）で名前だけを出し、パターンに当たる名前を `':(exclude,literal)<名前>'` で1つずつ外す。当て方は、ガードの `${CLAUDE_PLUGIN_ROOT}/hooks/ai-team-config.mjs` の `globToRegExp` と `forMatch` のとおり。迷ったら当たる側に倒す
 
 ## 問い
 
