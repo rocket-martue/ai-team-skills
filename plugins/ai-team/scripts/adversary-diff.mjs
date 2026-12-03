@@ -27,14 +27,24 @@ function git(args, cwd) {
 	return r.error || r.status !== 0 ? null : r.stdout;
 }
 
-// git が出した名前の並び（NUL 区切り）を文字列にする。UTF-8 として正しくないバイトがあれば止める
-// （置き換えの字になった名前は、判定に当たっても、外す指定が元の名前に合わず、中身が差分に出るため。Linux で起きる）
+// git が出した名前の並び（NUL 区切り）を文字列にする。そのまま扱えない名前があれば、何も出さずに止める。
+// - UTF-8 として正しくないバイト：置き換えの字になり、判定に当たっても、外す指定が元の名前に合わない（Linux で起きる）
+// - 制御文字（改行など。NUL は区切り）：1行に1つで出す名前の一覧が割れて、読むファイルを取り違える
+// ignoreBOM：名前の頭の U+FEFF を、BOM として落とさない（落とすと、判定に渡る名前が変わる）
 function decodeNames(buffer) {
+	let text;
+
 	try {
-		return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+		text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(buffer);
 	} catch {
 		return stop('UTF-8 として正しくない名前のファイルに変更があります。秘密情報を外せるか確かめられないので、差分を出しません');
 	}
+
+	if (/[\x01-\x1f\x7f]/.test(text)) {
+		return stop('制御文字（改行など）を含む名前のファイルに変更があります。名前を取り違えるので、差分を出しません');
+	}
+
+	return text;
 }
 
 function parseArgs(argv) {

@@ -160,6 +160,28 @@ try {
 		rmSync(badName);
 	}
 
+	// 制御文字（改行）を含む名前（Windows では作れない）：一覧が割れるので、何も出さずに止まる
+	if (process.platform !== 'win32') {
+		write(repo2, 'one\ntwo.txt', 'NORMAL-NEWLINE\n');
+		const newline = run(repo2, 'main');
+		check('改行を含む名前：終了コード 1 で、何も出さない', newline.status === 1 && newline.out === '');
+		rmSync(path.join(repo2, 'one\ntwo.txt'));
+	}
+
+	// 名前の頭が U+FEFF：BOM として落とさずに照らす（差分の名前の並びの先頭に来る形）
+	const repo3 = path.join(sandbox, 'repo3');
+	mkdirSync(repo3);
+	git(repo3, 'init', '-q', '-b', 'main');
+	write(repo3, '.claude/ai-team.json', JSON.stringify({ secretPatterns: ['﻿bom.txt'] }));
+	git(repo3, 'add', '-A');
+	git(repo3, 'commit', '-q', '-m', 'base');
+	git(repo3, 'checkout', '-q', '-b', 'work');
+	write(repo3, '﻿bom.txt', 'SECRET-BOM-NAME\n');
+	git(repo3, 'add', '-A');
+	git(repo3, 'commit', '-q', '-m', 'work');
+	const bom = run(repo3, 'main');
+	check('名前の頭が U+FEFF：外れる', bom.status === 0 && !bom.out.includes('SECRET-') && sections(bom.out)[0].includes('﻿bom.txt'));
+
 	const dash = run(repo, '--output=x');
 	check('比べるブランチが - で始まる：終了コード 1 で、何も出さない', dash.status === 1 && dash.out === '');
 
