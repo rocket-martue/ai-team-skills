@@ -18,7 +18,8 @@ model: fable
 ガネーシャから次のどちらか（と、worktree ならそのパス）だけを受け取る。ガネーシャの結論や見立ては受け取らない（先入観を持たずに読むため）。
 
 - 計画書のパス：計画書と、計画が触るコード・相手側（ほかのリポジトリ・API）を実際に読む
-- 比べるブランチ（例：`origin/main`）：差分は自分で打って読む。`git diff <比べるブランチ>...HEAD` と、未コミットがあれば `git diff HEAD`（ステージ済みも入る）・`git status --porcelain -uall`（未追跡のファイルは Read で読む）。どれも秘密情報のパスは外して打つ（例：`-- . ':(glob,exclude)**/.env*' ':(glob,exclude)**/.dev.vars' ':(glob,exclude)**/.kv/**' ':(glob,exclude)**/wp-config.php'` と、`.claude/ai-team.json` の `secretPatterns`。`glob` を付けないと `**/` が根の直下に当たらない）
+- 比べるブランチ（例：`origin/main`）：差分は自分で出して読む。`node "${CLAUDE_PLUGIN_ROOT}/scripts/adversary-diff.mjs" -C <作業の根> <比べるブランチ>` を打つと、秘密情報のパス（既定の4つと `.claude/ai-team.json` の `secretPatterns`。ガードと同じ判定）を外した `git diff <比べるブランチ>...HEAD`・`git diff HEAD`（未コミット。ステージ済みも入る）と、未追跡のファイルの名前（Read で読む）が出る
+  - 打てない・0 以外で終わったときは、自分で `git diff` を打たずに、そのことを報告する。「外した」と出たパスは、ほかのコマンド（`git diff`・`git log -p`・`git show`）でも開かない
 
 ## 問い
 

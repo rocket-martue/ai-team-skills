@@ -285,7 +285,8 @@ VS Code の新しいセッションを Manual モードで開いて、ガネー�
 | `hooks/guard-bash.mjs` | Bash のフック。健さんのラッパー（`invoke-codex.mjs`・`invoke-codex.ps1`）の本物の呼び出しだけ、確認なしで通す（allow を返すか、何も返さないかだけ。ask・deny は返さない）。本物とは、プラグインのキャッシュ（フック自身の根）かマーケットプレイスの写しの `skills/codex/scripts/` にあるもので、リンクをたどった実体で比べる。前に `cd <パス> && ` が付いてもよい。`node` とパスの間に何か入る形・引数に `;`・`&&`・`$(…)` などがつく形・偽物は、何も返さずに今の決まりに任せる |
 | `hooks/session-start.mjs` | team-rules.md をセッションの始めに入れる |
 | `hooks/ai-team-config.mjs` | ガードとラッパーが使う判定の部品（秘密情報の既定の一覧・`.claude/ai-team.json` の読み込み） |
-| `hooks/test-*.mjs`・`skills/codex/scripts/test-invoke-codex.mjs` | 確かめのスクリプト（依存なし） |
+| `scripts/adversary-diff.mjs` | 藤さんが読む差分を、秘密情報のパス（既定の4つと `secretPatterns`。ガードと同じ判定）を外して出す。ファイルは作らない |
+| `hooks/test-*.mjs`・`skills/codex/scripts/test-invoke-codex.mjs`・`scripts/test-adversary-diff.mjs` | 確かめのスクリプト（依存なし） |
 
 ### リポジトリ側（`repo-files/` の中身を写す）
 
@@ -321,6 +322,7 @@ VS Code の新しいセッションを Manual モードで開いて、ガネー�
 | `plugins/ai-team/hooks/guard-bash.mjs`・`hooks/hooks.json` | `node plugins/ai-team/hooks/test-guard-bash.mjs` |
 | `plugins/ai-team/hooks/session-start.mjs`・`plugins/ai-team/docs/team-rules.md`（1万文字の上限） | `node plugins/ai-team/hooks/test-session-start.mjs` |
 | `plugins/ai-team/skills/codex/scripts/`・`hooks/ai-team-config.mjs` | `node plugins/ai-team/skills/codex/scripts/test-invoke-codex.mjs` |
+| `plugins/ai-team/scripts/`・`hooks/ai-team-config.mjs` | `node plugins/ai-team/scripts/test-adversary-diff.mjs` |
 | `.claude-plugin/`・`plugins/ai-team/.claude-plugin/`・スキルやエージェントの追加・名前の変更 | `claude plugin validate .` と `claude plugin validate plugins/ai-team` |
 
 - `claude plugin validate` は `--strict` を付けない（`version` を書かないので必ず失敗する）。終了コード 0 で、警告が `version` が無いことだけならよい
