@@ -27,6 +27,16 @@ function git(args, cwd) {
 	return r.error || r.status !== 0 ? null : r.stdout;
 }
 
+// git が出した名前の並び（NUL 区切り）を文字列にする。UTF-8 として正しくないバイトがあれば止める
+// （置き換えの字になった名前は、判定に当たっても、外す指定が元の名前に合わず、中身が差分に出るため。Linux で起きる）
+function decodeNames(buffer) {
+	try {
+		return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+	} catch {
+		return stop('UTF-8 として正しくない名前のファイルに変更があります。秘密情報を外せるか確かめられないので、差分を出しません');
+	}
+}
+
 function parseArgs(argv) {
 	let dir = process.cwd();
 	let base = null;
@@ -100,10 +110,10 @@ if (status === null) {
 	stop('git status が失敗しました');
 }
 
-const names = diffNames.toString('utf8').split('\0').filter((p) => p !== '');
+const names = decodeNames(diffNames).split('\0').filter((p) => p !== '');
 const untracked = [];
 // 各項目は「XY <パス>」。X か Y が R・C（名前を変えた・写した）の項目は、次の項目に元のパスだけが続く
-const entries = status.toString('utf8').split('\0');
+const entries = decodeNames(status).split('\0');
 
 for (let i = 0; i < entries.length; i++) {
 	const entry = entries[i];

@@ -44,6 +44,7 @@
 2. `git rev-parse --show-toplevel` で作業の根を取る。共有モジュールの `gitRoots` でメインのチェックアウトの根も取る（`broken` なら止める）
 3. 両方の根で `readConfig`。壊れていれば、何も出さずに止める（終了コード 2）
 4. 名前を集める（ラッパーと同じ打ち方）：`git diff --name-only --no-renames -z --ignore-submodules=none <比べるブランチ>...HEAD --` と `git status --porcelain -z -uall --ignore-submodules=none`（`R`・`C` は元の名前も）
+   - 名前に UTF-8 として正しくないバイトがあれば、何も出さずに止める（終了コード 1。健さんの1巡目の指摘。文字列に直すと置き換えの字になり、外す指定が元の名前に合わないため）
 5. `isSecretPath` に当たる名前を「外すパス」にする
 6. 次を、この順で標準出力に出す。git は `spawnSync` に引数の配列で渡す（シェルを通さない）
    - 外したパスの名前（中身は出さない）
@@ -65,6 +66,7 @@
 - worktree：設定がメインのチェックアウトの根にだけあっても外れる
 - 設定ファイルが壊れている → 終了コード 2 で、差分は出ない
 - 比べるブランチが `-` で始まる・無い → 終了コード 1
+- UTF-8 として正しくない名前 → 終了コード 1（Linux だけ。Windows・Mac では作れないので、この PC では回していない）
 
 ### 3. `plugins/ai-team/agents/adversary.md`（21〜22行目）
 

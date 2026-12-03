@@ -150,6 +150,16 @@ try {
 	check('設定ファイルが壊れている：終了コード 2 で、何も出さない', broken.status === 2 && broken.out === '');
 	rmSync(path.join(wt, '.claude'), { recursive: true, force: true });
 
+	// UTF-8 として正しくない名前（Linux だけ作れる）：外す指定が元の名前に合わないので、何も出さずに止まる
+	if (process.platform === 'linux') {
+		const badName = Buffer.concat([Buffer.from(`${path.join(repo2, 'vault')}${path.sep}`), Buffer.from([0x66, 0xff, 0x2e, 0x74, 0x78, 0x74])]);
+		mkdirSync(path.join(repo2, 'vault'), { recursive: true });
+		writeFileSync(badName, 'SECRET-BAD-UTF8\n');
+		const bad = run(repo2, 'main');
+		check('UTF-8 として正しくない名前：終了コード 1 で、何も出さない', bad.status === 1 && bad.out === '');
+		rmSync(badName);
+	}
+
 	const dash = run(repo, '--output=x');
 	check('比べるブランチが - で始まる：終了コード 1 で、何も出さない', dash.status === 1 && dash.out === '');
 
