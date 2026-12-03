@@ -1,71 +1,101 @@
-# 計画：藤さんの差分の取り方で、秘密情報の除外に `icase` を付ける（#119）
+# 計画：藤さんの差分を、ガードと同じ判定で秘密情報を外して出す（#119）
 
-- 作成：2026-12-03 ガネーシャ
+- 作成：2026-12-03 ガネーシャ（同じ日に、設計を変えて書き直した。経緯は下）
 - ブランチ：`fix/119-adversary-exclude-icase`（worktree：`C:\Temp\wt\ai-team-skills-119`。`origin/main` から）
 - 計画書：`docs/tasks/adversary-exclude-icase/plan.md`（同じ PR に入れる）
 - イシュー：#119（**Closes**。マージの後に残る確かめは無い）
-- 実装・確かめ・コミット・PR：ガネーシャ（1行の直しなので、メジェドには頼まない）
-- レビュー：PR の前に藤さんを1回、その後に健さんの `review`（まーちゅうの選択。2026-12-03）
-- このセッションにはプラグイン ai-team が入っていないので、藤さんは、gh-pr の頼みの文を渡した汎用のサブエージェント（Fable）
+- 実装・確かめ・コミット・PR：ガネーシャ
+- レビュー：設計を変えたので、健さんの `review` を1巡目から数え直す（上限3巡）。藤さんは前の設計で1回回したので、もう回さない
 
 ## Context
 
-`plugins/ai-team/agents/adversary.md` の21行目は、藤さんが差分を打つときに秘密情報のパスを外す例を、`':(glob,exclude)**/.env*'` の形で書いている。
+`plugins/ai-team/agents/adversary.md` の21行目は、藤さんが差分を打つときに秘密情報のパスを外す例を、`':(glob,exclude)**/.env*'` の形の pathspec で書き、「と、`.claude/ai-team.json` の `secretPatterns`」と続けている。穴が2つある。
 
-git の `glob` の pathspec は、`core.ignorecase` が `true` の Windows でも、大文字小文字を区別する。`.ENV`・`WP-CONFIG.PHP` のように大文字小文字の違う名前のファイルに変更があると、除外から漏れて、藤さんが打つ差分に中身が出る。
+1. git の `glob` の pathspec は、`core.ignorecase` が `true` の Windows でも大文字小文字を区別する。`.ENV`・`WP-CONFIG.PHP` が除外から漏れる（#119 の起点）
+2. `secretPatterns` のグロブは、ガード（`hooks/ai-team-config.mjs` の `globToRegExp`）と git の pathspec で意味が違うので、pathspec に写せない
 
-調べて分かったこと（2026-12-03）：
+### ここまでの経緯（2026-12-03）
 
-- 仮の git リポジトリ（Windows・`core.ignorecase = true`・git 2.56.1）で、`.ENV`・`.Dev.Vars`・`.KV/x`・`sub/WP-CONFIG.PHP`・`Log/a.txt`・`.env.local`・`normal.txt` を変えて確かめた
-  - 今の例（`(glob,exclude)`）と `':(glob,exclude)log/**'` では、`.env.local` だけが外れ、ほかの大文字小文字の違う名前は差分に残る
-  - `(glob,icase,exclude)` にすると、`normal.txt` だけが残る
-- 編集のガード（`plugins/ai-team/hooks/ai-team-config.mjs` の `forMatch`）は、Windows と Mac ではパスとグロブを小文字にそろえてから照らす。Linux ではそろえない
-  - `icase` をいつも付けると、Linux ではガードより広く外すことになる。外しすぎる側なので、そのままにする
-- `secretPatterns` のグロブ（`globToRegExp`）は、git の `glob` の pathspec と意味が違う（最初の版は「そのまま渡せる」と書いていて誤り。藤さんと健さんの指摘で分かった）
-  - `**/` と最後の `/**` 以外の `**`（`**.pem`・`a/**b` など）：ガードは `/` をまたいで当て、git は `*` と同じに扱う
-  - 最後の `/**`：ガードはそのもの自身にも当て、git は当てない
-  - `?`：ガードはコードポイント1つに当て、git は ASCII 以外の1文字に当てない
-- git の `icase` がそろえるのは ASCII の英字だけ。ガードの `toLowerCase()` は ASCII 以外もそろえる
-- 藤さんの定義は、`secretPatterns` を読む場所を書いていなかった。ガードと健さんのラッパーは、作業の根とメインのチェックアウトの根の両方を読む（`skills/codex/SKILL.md`）
-- `origin/main` を `glob,exclude` で grep した範囲では、秘密情報を外して差分を取る書き方は、この1か所だけ
+文で直そうとして、藤さん1回・健さん3巡のどれでも新しい穴が出た。
+
+- 「`secretPatterns` も同じ形で足す」→ `**.pem`・`a/**b` は、ガードは `/` をまたぎ、git は `*` と同じに扱う
+- 「一部の `**` は2つに開く」→ `**` が複数あると組み合わせが足りない
+- 「一部の `**` だけ、名前を先に出して1つずつ外す」→ 最後の `/**`（ガードはそのもの自身にも当てる）と `?`（ガードはコードポイント1つ、git は ASCII 以外に当てない）でも意味が違う
+- 「全部、名前を先に出して藤さんが目で当てる」→ `--name-only` は名前を変えた元を出さない（`--no-renames` が要る）・ASCII 以外の名前は引用されて出る（`-z` が要る）
+
+写し方の決まりを足すたびに穴が出るので、まーちゅうと相談して、**藤さんが手で写す・目で当てるのをやめ、ガードの判定の正本（共有モジュール）をそのまま使うスクリプトに差分を出させる**ことにした（2026-12-03）。
+
+### 調べて分かったこと
+
+- 共有モジュール `hooks/ai-team-config.mjs` は、`isSecretPath`（既定の4つ＋足したグロブ。`forMatch` でそろえる）・`readConfig`・`CONFIG_CANDIDATES`・`gitRoots`（作業の根とメインのチェックアウトの根）・`toSlash` を export している
+- 健さんのラッパー（`skills/codex/scripts/invoke-codex.mjs` の754〜781行）は、名前を `git status --porcelain -z -uall --ignore-submodules=none` と `git diff --name-only --no-renames -z --ignore-submodules=none <基準>...HEAD --` で集め、作業の根とメインの根の両方の設定で照らす。`R`・`C` の項目は、次の項目の元の名前も拾う
+- 共有モジュールの CLI（`check`）は、入力も出力もファイルなので、ファイルを作らない藤さんからは使えない
+- `git diff`・`git status` に `--pathspec-from-file` は無い（git 2.56.1 で確かめた）。名前をシェルで渡すと、引用・`xargs` の分割・空の入力のときの動きで、また穴ができる。**git はスクリプトの中から、引数の配列で起こす**
+- `':(exclude,literal)<名前>'` は、名前どおりに1つだけ外す（前の設計のときに仮のリポジトリで確かめた）
+- 藤さんの Bash で `node …` を打つと、`repo-files/claude/settings.json` の allow（`git diff:*` など）にも、`guard-bash.mjs` の allow（健さんのラッパーだけ）にも当たらないので、Manual では確認が1回出る
 
 ## やること
 
-### 1. `plugins/ai-team/agents/adversary.md`（21行目）
+### 1. `plugins/ai-team/scripts/adversary-diff.mjs`（新規）
 
-- 除外の例の4つを `(glob,icase,exclude)` にする
-- `icase` を付ける理由を、`glob` の理由の隣に1つ書く。そろえるのは ASCII の英字だけ、とも書く
-- `secretPatterns` の話は、下の箇条1つに分ける
-  - 読む場所は、健さんのスキルと同じ言い方で書く（作業の根とメインのチェックアウトの根）
-  - **pathspec に写さない。** 先に名前だけを出し、当たる名前を `':(exclude,literal)<名前>'` で1つずつ外す。当て方は、定義に書き写さず、ガードの `globToRegExp` と `forMatch` を指す
-  - ここまでの経緯：「同じ形で足す」（最初の版）→「一部の `**` は2つに開く」（藤さんの指摘の後）→「一部の `**` だけ名前を先に出す」（健さんの1巡目の後）と、写し方の例外を足してきた。健さんの2巡目で、最後の `/**` と `?` でも意味が違うと分かったので、写すこと自体をやめた
+呼び方：`node "${CLAUDE_PLUGIN_ROOT}/scripts/adversary-diff.mjs" [-C <作業の根>] <比べるブランチ>`
+
+1. `<比べるブランチ>` が無い・`-` で始まる・知らない引数 → 止める（終了コード 1）
+2. `git rev-parse --show-toplevel` で作業の根を取る。共有モジュールの `gitRoots` でメインのチェックアウトの根も取る（`broken` なら止める）
+3. 両方の根で `readConfig`。壊れていれば、何も出さずに止める（終了コード 2）
+4. 名前を集める（ラッパーと同じ打ち方）：`git diff --name-only --no-renames -z --ignore-submodules=none <比べるブランチ>...HEAD --` と `git status --porcelain -z -uall --ignore-submodules=none`（`R`・`C` は元の名前も）
+5. `isSecretPath` に当たる名前を「外すパス」にする
+6. 次を、この順で標準出力に出す。git は `spawnSync` に引数の配列で渡す（シェルを通さない）
+   - 外したパスの名前（中身は出さない）
+   - `git diff --no-ext-diff --no-textconv --no-color <比べるブランチ>...HEAD -- . ':(exclude,literal)<名前>'…`
+   - `git diff --no-ext-diff --no-textconv --no-color HEAD -- . ':(exclude,literal)<名前>'…`（未コミット。ステージ済みも入る）
+   - 未追跡のファイルの名前（外すパスを除く。藤さんが Read で読む）
+7. git が失敗した（引数が長すぎて起こせないときも）ら、止める（終了コード 1）。途中まで出した差分があっても、秘密情報を外した後のものだけ
+
+終了コード：0 = 出せた / 1 = 引数・git の失敗 / 2 = 設定ファイルが壊れている
+
+### 2. `plugins/ai-team/scripts/test-adversary-diff.mjs`（新規。依存なし。ほかの `test-*.mjs` と同じ形）
+
+仮のリポジトリを作って、スクリプトの出力に、秘密の印が出ない・ふつうのファイルの印は出る、を見る。
+
+- 既定の4つ：大文字小文字の違う名前（`.ENV`・`sub/WP-CONFIG.PHP`。Windows・Mac だけ）
+- `secretPatterns`：`private/**`（中のファイル・ASCII 以外の名前 `private/鍵.json`）・`solo/**`（ファイル `solo` 自身）・`p/?.json`（`p/鍵.json`）・`**.pem`（`deep/dir/key.pem`）
+- 名前を変えた元：`private/token.json` → `examples/token.json`（消えた行の秘密の値が出ない）
+- 未コミット：書き換えた秘密情報・未追跡の秘密情報（名前は「外したパス」にだけ出る）・未追跡のふつうのファイル（未追跡の一覧に出る）
+- worktree：設定がメインのチェックアウトの根にだけあっても外れる
+- 設定ファイルが壊れている → 終了コード 2 で、差分は出ない
+- 比べるブランチが `-` で始まる・無い → 終了コード 1
+
+### 3. `plugins/ai-team/agents/adversary.md`（21〜22行目）
+
+- 差分は、上のスクリプトで出して読む、に書き換える。pathspec の例と、`secretPatterns` の箇条（前の設計）は消す
+- スクリプトを打てない・0 以外で終わったときは、自分で `git diff` を打たずに、そう報告する
+- 「外した」と出たパスは、ほかのコマンド（`git diff`・`git log -p`・`git show`）でも開かない
+
+### 4. `README.md`
+
+- 「中身」の表に `scripts/adversary-diff.mjs` の行を足す。確かめのスクリプトの行に `scripts/test-adversary-diff.mjs` を足す
+- 「このリポジトリで打つチェックコマンド」の表に行を足す（`plugins/ai-team/scripts/`・`hooks/ai-team-config.mjs` → `node plugins/ai-team/scripts/test-adversary-diff.mjs`）
 
 ## やらないこと
 
-- 編集のガードと健さんのラッパーの照らし方の変更
-- README の直し（除外の書き方には触れていないため）
-- テストの追加（エージェントの定義の文で、打つチェックコマンドが無いため）
+- 編集のガードと健さんのラッパーの照らし方の変更。共有モジュールの変更（export 済みのものだけを使う）
+- `guard-bash.mjs` の allow に、このスクリプトを足すこと（Manual では、藤さんを呼ぶたびに確認が1回出る。足すかは別のイシューで決める。秘密情報に関わるフックなので、この PR に混ぜない）
+- gh-skills の頼みの文（プラグインが無いセッション用）の直し。そちらは pathspec の例（`icase` 付き）のまま
+
+## 分かっている限界
+
+- 藤さんが自分で打つ `git log -p`・`git show <ハッシュ>` は、このスクリプトを通らない（定義の「しないこと」と、「外したパスは開かない」の文で縛るだけ）
+- サブモジュールの中の変更は、名前を集める対象に入らない（差分にも中身は出ない。短い形の1行だけ）
+- Linux では `forMatch` が大文字小文字をそろえないので、`.ENV` は外れない（ガードと同じ。別のファイルなので）
 
 ## 確かめ
 
-上の仮のリポジトリで打った結果（2026-12-03）：
-
-- 定義から取り出した例のとおりに `git diff <比べる先>...HEAD --name-only` を打つと、`normal.txt` だけが残る
-- 作業ツリーで `.ENV` を書き換え、未追跡の `sub/.Env.New` を作って、`git diff HEAD --name-only` と `git status --porcelain -uall` に同じ除外を付けると、どちらも何も出ない（`git status` は、除外を付けなければ2つとも出る）
-- `top.pem`・`deep/dir/Key.PEM`・`secretsX.txt`・`secretsdir/in/f.txt`・`a/zb`・`a/x/y/qb` を足して、`**.pem`・`secrets**`・`a/**b` を確かめた（`git ls-files` で）
-  - そのまま渡すと、`deep/dir/Key.PEM` と `a/x/y/qb` が残る
-- `private/key.secret`・`xy`・`xfoo/y` を足して、名前を先に出す形を確かめた
-  - `git diff --name-only` で名前を出し、`':(exclude,literal)private/key.secret'` のように1つずつ付けると、3つとも外れる。既定の例（`(glob,icase,exclude)`）と一緒に付けても効く
-  - 未追跡の `private/new.secret` も、`git status --porcelain -uall` に同じ形を付けると出ない
-- `É.txt` は、`':(glob,icase,exclude)**/é.txt'` では外れない
-- ファイル `privfile` は `':(glob,icase,exclude)privfile/**'` では外れない。`p/鍵.json` は `':(glob,icase,exclude)p/?.json'` では外れない
-- `.md` だけの直しなので、README の「このリポジトリで打つチェックコマンド」に当たるものは無い
-
-分かっている限界：
-
-- 既定の4つの名前で、ASCII 以外の英字の大文字小文字が違うことは無いが、`icase` がそろえるのは ASCII だけ（定義に書いた）
-- 名前を先に出す形は、当たるかどうかを藤さんが目で判定する。迷ったら当たる側に倒す、と定義に書いた
+- `node plugins/ai-team/scripts/test-adversary-diff.mjs`
+- 共有モジュールは変えないが、import するので `node plugins/ai-team/hooks/test-guard-code-edit.mjs` も打つ
+- この worktree でスクリプトを実際に打って、出力の形を見る
 
 ## 完了条件
 
-- `adversary.md` に書いた例のとおりに打つと、名前の大文字小文字が違う秘密情報のファイルが、差分から外れる
+- `adversary.md` に書いたとおりに打つと、名前の大文字小文字が違う秘密情報のファイル（Windows・Mac）と、`secretPatterns` に当たるファイル（上の確かめの形）が、差分に出ない
+- `node plugins/ai-team/scripts/test-adversary-diff.mjs` が全部通る

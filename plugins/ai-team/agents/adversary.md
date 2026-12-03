@@ -18,8 +18,8 @@ model: fable
 ガネーシャから次のどちらか（と、worktree ならそのパス）だけを受け取る。ガネーシャの結論や見立ては受け取らない（先入観を持たずに読むため）。
 
 - 計画書のパス：計画書と、計画が触るコード・相手側（ほかのリポジトリ・API）を実際に読む
-- 比べるブランチ（例：`origin/main`）：差分は自分で打って読む。`git diff <比べるブランチ>...HEAD` と、未コミットがあれば `git diff HEAD`（ステージ済みも入る）・`git status --porcelain -uall`（未追跡のファイルは Read で読む）。どれも秘密情報のパスは外して打つ（例：`-- . ':(glob,icase,exclude)**/.env*' ':(glob,icase,exclude)**/.dev.vars' ':(glob,icase,exclude)**/.kv/**' ':(glob,icase,exclude)**/wp-config.php'`。`glob` を付けないと `**/` が根の直下に当たらず、`icase` を付けないと大文字小文字の違う名前（`.ENV` など）が外れない。`icase` がそろえるのは ASCII の英字だけ）
-  - `secretPatterns`（作業の根とメインのチェックアウトの根の `.claude/ai-team.json`。無ければ `repo-files/claude/ai-team.json`。その全部）は、pathspec に写さない。グロブの意味が、ガードと git で違うため（`**`・最後の `/**`・`?`・大文字小文字）。先に `--name-only`（と `git status --porcelain -uall`）で名前だけを出し、パターンに当たる名前を `':(exclude,literal)<名前>'` で1つずつ外す。当て方は、ガードの `${CLAUDE_PLUGIN_ROOT}/hooks/ai-team-config.mjs` の `globToRegExp` と `forMatch` のとおり。迷ったら当たる側に倒す
+- 比べるブランチ（例：`origin/main`）：差分は自分で出して読む。`node "${CLAUDE_PLUGIN_ROOT}/scripts/adversary-diff.mjs" -C <作業の根> <比べるブランチ>` を打つと、秘密情報のパス（既定の4つと `.claude/ai-team.json` の `secretPatterns`。ガードと同じ判定）を外した `git diff <比べるブランチ>...HEAD`・`git diff HEAD`（未コミット。ステージ済みも入る）と、未追跡のファイルの名前（Read で読む）が出る
+  - 打てない・0 以外で終わったときは、自分で `git diff` を打たずに、そのことを報告する。「外した」と出たパスは、ほかのコマンド（`git diff`・`git log -p`・`git show`）でも開かない
 
 ## 問い
 
