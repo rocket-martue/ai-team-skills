@@ -102,6 +102,10 @@ try {
 		linked = false;
 	}
 
+	// 未追跡の、リンクのフォルダ（秘密情報のフォルダを指す）の中のファイル。Windows ではジャンクション（権限なしで作れる）
+	write(repo, '.kv/token.json', 'SECRET-KV\n');
+	symlinkSync(path.join(repo, '.kv'), path.join(repo, 'preview'), 'junction');
+
 	const r = run(repo, 'main');
 	const [excluded = '', committed = '', uncommitted = '', untracked = ''] = sections(r.out);
 
@@ -112,6 +116,8 @@ try {
 	check('ふつうのファイルの差分は出る（未コミット）', uncommitted.includes('NORMAL-UNCOMMITTED'));
 	check('未追跡のふつうのファイルは、名前だけ出る', untracked.includes('untracked/plain.txt') && !r.out.includes('NORMAL-UNTRACKED-BODY'));
 	check('未追跡の秘密情報は、未追跡の一覧に出ない', !untracked.includes('private/new.txt'));
+
+	check('リンクのフォルダを通る未追跡のファイルは、未追跡の一覧に出ない', !untracked.includes('preview'));
 
 	if (linked) {
 		check('未追跡のリンクは、未追跡の一覧に出ない', !untracked.includes('preview.txt'));

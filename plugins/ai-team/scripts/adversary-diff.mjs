@@ -10,7 +10,7 @@
 
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { CONFIG_CANDIDATES, forPath, gitRoots, isLink, isSecretPath, readConfig, toSlash } from '../hooks/ai-team-config.mjs';
+import { CONFIG_CANDIDATES, forPath, gitRoots, isSecretPath, readConfig, realPath, toSlash } from '../hooks/ai-team-config.mjs';
 
 // 差分の出力の上限（超えたら git の失敗として止める）
 const MAX_BUFFER = 512 * 1024 * 1024;
@@ -171,5 +171,13 @@ out(committed);
 out('\n== git diff HEAD（未コミット。ステージ済みも入る） ==\n');
 out(uncommitted);
 out('\n== 未追跡のファイル（Read で読む。リンクは出していない） ==\n');
-// リンク（シンボリックリンク）は出さない。見た目の名前が当たらなくても、リンクの先が秘密情報のことがあるため
-out(untracked.filter((p) => !secretSet.has(p) && !isLink(path.join(top, p))).map((p) => `${p}\n`).join(''));
+// リンク（シンボリックリンク・ジャンクション）を通る名前は出さない。そのもの自身がリンクのときも、途中のフォルダがリンクのときも、
+// 見た目の名前が当たらないまま、先が秘密情報のことがあるため。リンクをたどった実体が、作業の根の実体の下の同じ名前でなければ、リンクを通っている
+const realTop = realPath(top);
+const viaLink = (p) => {
+	const real = realPath(path.join(top, p));
+
+	return realTop === null || real === null || forPath(real) !== forPath(path.join(realTop, p));
+};
+
+out(untracked.filter((p) => !secretSet.has(p) && !viaLink(p)).map((p) => `${p}\n`).join(''));
