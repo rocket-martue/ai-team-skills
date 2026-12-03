@@ -39,8 +39,10 @@ function write(root, rel, text) {
 	writeFileSync(file, text, 'utf8');
 }
 
+// 追加の環境変数は、最後の引数にオブジェクトで渡す
 function run(cwd, ...args) {
-	const r = spawnSync(process.execPath, [script, ...args], { cwd, encoding: 'utf8' });
+	const extraEnv = typeof args[args.length - 1] === 'object' ? args.pop() : {};
+	const r = spawnSync(process.execPath, [script, ...args], { cwd, encoding: 'utf8', env: { ...process.env, ...extraEnv } });
 
 	return { status: r.status, out: r.stdout, err: r.stderr };
 }
@@ -137,6 +139,10 @@ try {
 		}
 	}
 
+	// pathspec の読み方を変える環境変数があっても、外れる
+	const literal = run(repo, 'main', { GIT_LITERAL_PATHSPECS: '1' });
+	check('GIT_LITERAL_PATHSPECS=1 でも同じ出力', literal.status === 0 && literal.out === r.out);
+
 	// -C で作業の根を渡す（別のフォルダから呼ぶ）
 	const viaC = run(sandbox, '-C', repo, 'main');
 	check('-C で渡しても同じ出力', viaC.status === 0 && viaC.out === r.out);
@@ -201,6 +207,21 @@ try {
 	git(repo3, 'commit', '-q', '-m', 'work');
 	const bom = run(repo3, 'main');
 	check('名前の頭が U+FEFF：外れる', bom.status === 0 && !bom.out.includes('SECRET-') && sections(bom.out)[0].includes('﻿bom.txt'));
+
+	// 追跡済みのフォルダを、秘密情報のフォルダへのリンク（Windows ではジャンクション）に差し替える：未コミットの差分に、先の中身が出ない
+	const repo4 = path.join(sandbox, 'repo4');
+	mkdirSync(repo4);
+	git(repo4, 'init', '-q', '-b', 'main');
+	write(repo4, 'shots/token.json', 'base\n');
+	write(repo4, 'normal.txt', 'base\n');
+	git(repo4, 'add', '-A');
+	git(repo4, 'commit', '-q', '-m', 'base');
+	rmSync(path.join(repo4, 'shots'), { recursive: true });
+	write(repo4, '.kv/token.json', 'SECRET-VIA-TRACKED-LINK\n');
+	symlinkSync(path.join(repo4, '.kv'), path.join(repo4, 'shots'), 'junction');
+	write(repo4, 'normal.txt', 'NORMAL-REPO4\n');
+	const tracked = run(repo4, 'main');
+	check('追跡済みのフォルダがリンクに差し替わっていても、先の中身は出ない', tracked.status === 0 && !tracked.out.includes('SECRET-') && tracked.out.includes('NORMAL-REPO4'));
 
 	// diff.submodule=diff の設定があっても、サブモジュールの中の差分は出ない
 	const inner = path.join(sandbox, 'inner');

@@ -21,8 +21,17 @@ function stop(message, code = 1) {
 }
 
 // git を呼ぶ。出力はバイト列のまま返す。起こせない・0 以外で終わったら null
+// pathspec の読み方を変える環境変数は渡さない（GIT_LITERAL_PATHSPECS があると、外す指定がただの名前として読まれ、全部の差分が出る）
+const GIT_ENV = { ...process.env };
+
+for (const key of Object.keys(GIT_ENV)) {
+	if (['GIT_LITERAL_PATHSPECS', 'GIT_GLOB_PATHSPECS', 'GIT_NOGLOB_PATHSPECS', 'GIT_ICASE_PATHSPECS'].includes(key.toUpperCase())) {
+		delete GIT_ENV[key];
+	}
+}
+
 function git(args, cwd) {
-	const r = spawnSync('git', args, { cwd, maxBuffer: MAX_BUFFER, windowsHide: true });
+	const r = spawnSync('git', args, { cwd, env: GIT_ENV, maxBuffer: MAX_BUFFER, windowsHide: true });
 
 	return r.error || r.status !== 0 ? null : r.stdout;
 }
@@ -148,7 +157,17 @@ for (let i = 0; i < entries.length; i++) {
 	}
 }
 
-const secrets = [...new Set(names)].filter((p) => isSecretPath(toSlash(p), extra));
+// リンク（シンボリックリンク・ジャンクション）を通る名前。そのもの自身がリンクのときも、途中のフォルダがリンクのときも、
+// 見た目の名前が当たらないまま、先が秘密情報のことがある。リンクをたどった実体が、作業の根の実体の下の同じ名前でなければ、リンクを通っている
+const realTop = realPath(top);
+const viaLink = (p) => {
+	const real = realPath(path.join(top, p));
+
+	return realTop === null || real === null || forPath(real) !== forPath(path.join(realTop, p));
+};
+
+// 外すパス：秘密情報に当たる名前と、リンクを通る名前（追跡済みでも未追跡でも同じに見る）
+const secrets = [...new Set(names)].filter((p) => isSecretPath(toSlash(p), extra) || viaLink(p));
 const secretSet = new Set(secrets);
 const pathspec = ['--', '.', ...secrets.map((p) => `:(exclude,literal)${p}`)];
 const DIFF = ['-c', 'core.quotePath=false', 'diff', '--no-ext-diff', '--no-textconv', '--no-color', '--submodule=short'];
@@ -164,20 +183,11 @@ if (committed === null || uncommitted === null) {
 
 const out = (s) => process.stdout.write(s);
 
-out(`== 外した秘密情報のパス（${secrets.length} 件。中身は出していない。ほかのコマンドでも開かない） ==\n`);
+out(`== 外したパス（秘密情報と、リンクを通る名前。${secrets.length} 件。中身は出していない。ほかのコマンドでも開かない） ==\n`);
 out(secrets.map((p) => `${p}\n`).join(''));
 out(`\n== git diff ${base}...HEAD ==\n`);
 out(committed);
 out('\n== git diff HEAD（未コミット。ステージ済みも入る） ==\n');
 out(uncommitted);
-out('\n== 未追跡のファイル（Read で読む。リンクは出していない） ==\n');
-// リンク（シンボリックリンク・ジャンクション）を通る名前は出さない。そのもの自身がリンクのときも、途中のフォルダがリンクのときも、
-// 見た目の名前が当たらないまま、先が秘密情報のことがあるため。リンクをたどった実体が、作業の根の実体の下の同じ名前でなければ、リンクを通っている
-const realTop = realPath(top);
-const viaLink = (p) => {
-	const real = realPath(path.join(top, p));
-
-	return realTop === null || real === null || forPath(real) !== forPath(path.join(realTop, p));
-};
-
-out(untracked.filter((p) => !secretSet.has(p) && !viaLink(p)).map((p) => `${p}\n`).join(''));
+out('\n== 未追跡のファイル（Read で読む） ==\n');
+out(untracked.filter((p) => !secretSet.has(p)).map((p) => `${p}\n`).join(''));
