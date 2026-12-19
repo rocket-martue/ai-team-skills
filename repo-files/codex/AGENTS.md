@@ -1,3 +1,4 @@
+<!-- ai-team: codex-agents v1 -->
 # Global Rules（健さん）
 
 ## キャラクター

@@ -19,7 +19,7 @@ allowed-tools:
 | `image` | 参照画像を渡して、画像を1枚作る。できた画像は健さんの保存先に置いたまま | ガネーシャ・メジェド |
 | `check` | 健さんを呼ばない。秘密情報と設定ファイルの確かめだけして `CHECK: ok` を出す（導入の後に、settings.json の allow が効くかを Codex の枠を使わずに確かめるため） | ガネーシャ |
 
-健さんの設定（キャラ・請け負う範囲）は、各 PC の `<CODEX_HOME>/AGENTS.md`（既定は `~/.codex/AGENTS.md`）にある。見本はテンプレートの `repo-files/codex/AGENTS.md`。AGENTS.md が無い PC では健さんとして振る舞わないので、使う前に置いてあるか確かめる。
+健さんの設定（キャラ・請け負う範囲）は、各 PC の `<CODEX_HOME>/AGENTS.md`（既定は `~/.codex/AGENTS.md`）にある。見本はテンプレートの `repo-files/codex/AGENTS.md`。AGENTS.md が無い PC では健さんとして振る舞わないので、無ければラッパーが知らせる（下の「ラッパーがしてくれること」）。
 
 ## 呼び方
 
@@ -56,6 +56,7 @@ allowed-tools:
 - 秘密情報の照らし合わせは、ガードと同じ共有モジュール（プラグインの `hooks/ai-team-config.mjs`）で行う。作業の根とメインのチェックアウトの根の `.claude/ai-team.json`（無ければ `repo-files/claude/ai-team.json`）の `secretPatterns` も足す。設定ファイルが壊れていれば、どのモードでも呼ばずに止まる
 - `review`：健さんに渡る変更のすべてのパス（`git status --porcelain -z -uall` の全項目と、`-Base` のときは `git diff --name-only --no-renames <基準>...HEAD`）を照らし、1つでも秘密情報に当たれば呼ばずに止まる。どちらも `--ignore-submodules=none` を付けて、サブモジュールの `ignore` の設定があっても、サブモジュールの変更を拾う（照らすのはサブモジュールの置き場所のパスまで。中のファイルは照らさない）
 - `image`：参照画像を空の一時ディレクトリにコピーしてそこで呼ぶ（リポジトリには触れない）。`IMAGE_PATH:` の画像が `<CODEX_HOME>/generated_images/` の下にあり、参照画像と別のファイルのときだけ `IMAGE:` を出す
+- 健さんの決まり（`<CODEX_HOME>/AGENTS.md`）が、テンプレートの古い版（版の印が無い・今の版より小さい）のときと、無いとき（`consult`・`review`・`image` だけ。`check` は出さない）は、標準エラーに `invoke-codex: お知らせ（止めていません）：` で始まる1行を出す。止めず、終了コードも変えない。呼んだ人（ガネーシャ・メジェド）は、その行を、まーちゅうへの返事・報告に添える（メジェドは報告の「範囲の外」に入れる）。PR やイシューに貼る文には入れない（PC の絶対パスが入るため。ローカルの絶対パスを貼らない、と同じ）
 - `codex` が PATH に無ければ、入れ方を出して止まる（`check` は `codex` が無くても動く）。Windows で npm のシム（`codex.cmd`）なら、隣の `node_modules/@openai/codex/bin/codex.js` を node で直接起動する（シェルを通さない）。隣に無い（pnpm・bun などで入れた）シムは飛ばして PATH の後ろも探し、最後まで使えるものが無いときだけ、直し方を出して止まる
 
 ## コンテナの中のレビュー（`-Container`）

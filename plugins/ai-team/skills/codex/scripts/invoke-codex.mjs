@@ -699,6 +699,64 @@ export function checkNodeVersion(version = process.versions.node) {
 	if (!(major >= MIN_NODE_MAJOR)) stopWrapper(`Node.js ${MIN_NODE_MAJOR} 以降が要ります（今は ${version}）。`);
 }
 
+// ---- 健さんの決まり（AGENTS.md）の版のお知らせ（#137） ----
+// 手で写す repo-files/codex/AGENTS.md の写しが古いときに、標準エラーに1行出す。止めない・終了コードも変えない。
+// 今の版は plugins/ai-team/template-versions.json の codex-agents.version。印は <!-- ai-team: codex-agents vN --> の行（container-review の印は見ない）
+const AGENTS_NAME = 'codex-agents';
+const NOTICE_HEAD = 'invoke-codex: お知らせ（止めていません）：';
+const NOTICE_TAIL = '呼んだ人は、まーちゅうに伝えてください';
+
+// 印を読むファイルの読み込み。UTF-16 の BOM（LE・BE）で始まるものは UTF-16 として読む（ai-team-config.mjs の BOM の見分けと同じ）。それ以外は UTF-8
+function readMarkText(p) {
+	const bytes = fs.readFileSync(p);
+	if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+		return bytes.subarray(2).toString('utf16le');
+	}
+	if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+		const body = Buffer.from(bytes.subarray(2, 2 + Math.floor((bytes.length - 2) / 2) * 2));
+		return body.swap16().toString('utf16le');
+	}
+	return bytes.toString('utf8');
+}
+
+// 印の版。名前が同じ印が複数あれば一番小さい版。無ければ null
+function readTemplateMark(text, name) {
+	const re = new RegExp(`^\\s*<!--\\s*ai-team:\\s*${name}\\s+v(\\d+)\\s*-->\\s*$`);
+	let found = null;
+	for (const line of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+		const m = line.match(re);
+		if (m === null) continue;
+		const v = Number(m[1]);
+		if (Number.isSafeInteger(v) && (found === null || v < found)) found = v;
+	}
+	return found;
+}
+
+// どんな失敗でもラッパーを止めない（呼ぶ側の try で包む）
+function noticeAgentsVersion(mode, container) {
+	try {
+		const versions = JSON.parse(readUtf8(path.join(here, '..', '..', '..', 'template-versions.json')));
+		const current = versions[AGENTS_NAME] && versions[AGENTS_NAME].version;
+		if (!Number.isSafeInteger(current) || current < 0) return;
+		const agents = path.join(codexHome(), 'AGENTS.md');
+		let text;
+		try {
+			text = readMarkText(agents);
+		} catch (e) {
+			// ファイルが無いときは、健さんを本当に呼ぶモードでだけ知らせる（check では出さない。-Container は後で今の文で止まる）
+			if (e && e.code === 'ENOENT' && mode !== 'check' && !container) {
+				process.stderr.write(`${NOTICE_HEAD}健さんの決まり（${agents}）がありません。README の「導入」の「PC ごとに1回」の3のとおりに写してください。${NOTICE_TAIL}\n`);
+			}
+			return;
+		}
+		const mark = readTemplateMark(text, AGENTS_NAME);
+		if (mark !== null && mark >= current) return;
+		process.stderr.write(`${NOTICE_HEAD}健さんの決まり（${agents}）が、テンプレートの古い版です（この写し：${mark === null ? '印なし' : `v${mark}`}、今の版：v${current}）。マーケットプレイスの写しの repo-files/codex/AGENTS.md から写し直してください（自分用に書き換えた写しなら、変わった所を ai-team-skills の repo-files/codex/AGENTS.md の履歴で見て入れてから、印の版を上げてください）。健さんを使わない（Codex を自分用の決まりで使っている）なら、このお知らせは気にしなくてよいです。写し直すと自分用の AGENTS.md が上書きされます。${NOTICE_TAIL}\n`);
+	} catch {
+		// 何も出さない
+	}
+}
+
 function main(cleanups, argv, deps) {
 	checkNodeVersion();
 	const opts = parseArgs(argv);
@@ -828,6 +886,9 @@ function main(cleanups, argv, deps) {
 			stopWrapper('頼みの文・参照画像の秘密情報の確かめが済んだか分からないので、健さんを呼びません。');
 		}
 	}
+
+	// 健さんの決まり（AGENTS.md）が古い・無いときのお知らせ（止めない）
+	noticeAgentsVersion(mode, opts.Container);
 
 	let prompt = '';
 	if (promptFileInfo !== null) {

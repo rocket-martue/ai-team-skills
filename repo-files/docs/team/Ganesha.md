@@ -1,3 +1,4 @@
+<!-- ai-team: ganesha v1 -->
 # ガネーシャ
 
 @common-rules.md

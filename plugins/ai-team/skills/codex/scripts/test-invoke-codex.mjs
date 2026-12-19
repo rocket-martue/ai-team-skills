@@ -1943,4 +1943,160 @@ if (isWindows) {
 	}
 }
 
+// ---- 健さんの決まり（AGENTS.md）の版のお知らせ（#137） ----
+// 新しい確かめは、それぞれ自分の一時フォルダを CODEX_HOME にして、そこに置いた AGENTS.md で確かめる（本物の ~/.codex/AGENTS.md に左右されない）。
+// 今の版は、本物の template-versions.json から読む（決め打ちしない）
+{
+	const versionsPath = path.join(here, '..', '..', '..', 'template-versions.json');
+	const current = JSON.parse(fs.readFileSync(versionsPath, 'utf8'))['codex-agents'].version;
+	const markLine = (v) => `<!-- ai-team: codex-agents v${v} -->`;
+	const NOTICE = 'invoke-codex: お知らせ（止めていません）：';
+	const agentsBody = '# Global Rules（健さん）\n\n本文\n';
+
+	// versionsText：仮のラッパーの置き場所（template-versions.json を差し替えられる）で呼ぶときの中身。null なら json を置かない。undefined なら本物の置き場所で呼ぶ
+	function runNotice(mode, agentsText, { versionsText = undefined, container = false } = {}) {
+		const ctx = makeRepo();
+		commitAll(ctx.git, 'init');
+		const home = path.join(root, `codex-home-notice-${caseNo}`);
+		fs.mkdirSync(home);
+		if (agentsText !== null) fs.writeFileSync(path.join(home, 'AGENTS.md'), agentsText);
+		let wrapperPath = wrapper;
+		if (versionsText !== undefined) {
+			try {
+				wrapperPath = makeWrapperTree('junction');
+			} catch {
+				throw Object.assign(new Error('ジャンクションを作れない環境'), { skip: true });
+			}
+			// ラッパーが読むのは、ファイルの親（scripts）から3階層上（仮のプラグインの根）
+			const treeVersions = path.join(path.resolve(path.dirname(wrapperPath), '..', '..', '..'), 'template-versions.json');
+			if (versionsText !== null) fs.writeFileSync(treeVersions, versionsText);
+		}
+		const args = ['-Mode', mode, '-WorkingDirectory', ctx.repo];
+		if (mode === 'consult') args.push('-PromptFile', promptFile);
+		if (mode === 'image') {
+			ctx.write('ok.png', 'x');
+			args.push('-PromptFile', promptFile, '-Image', 'ok.png');
+		}
+		if (container) args.push('-Container');
+		const r = runNode(wrapperPath, args, { cwd: ctx.repo, env: { ...ctx.env, CODEX_HOME: home } });
+		const stderr = r.stderr || '';
+		return { code: r.status, stdout: r.stdout || '', stderr, called: fs.existsSync(ctx.mark), notices: stderr.split(/\r?\n/).filter((l) => l.includes(NOTICE)) };
+	}
+
+	function noticeCase(name, fn) {
+		try {
+			const [ok, info] = fn();
+			report(`お知らせ: ${name}`, ok, info);
+		} catch (e) {
+			if (e && e.skip) {
+				console.log(`skip お知らせ: ${name}（ジャンクションを作れない環境）`);
+				return;
+			}
+			report(`お知らせ: ${name}`, false, String(e.message));
+		}
+	}
+	const nd = (r) => `(code=${r.code} called=${r.called} stderr=${r.stderr.trim().slice(0, 300)})`;
+	const same = (r) => r.code === 0 && r.called && /^fake reply\s*$/m.test(r.stdout);
+
+	noticeCase('今の版なら、出ない（終了コードと返事は今までどおり）', () => {
+		const r = runNotice('consult', `${markLine(current)}\n${agentsBody}`);
+		return [r.notices.length === 0 && same(r), nd(r)];
+	});
+
+	if (current >= 1) {
+		noticeCase('古い版なら、1行出る（古い版・今の版・写し直す元が分かる）。終了コードと返事は今までどおり', () => {
+			const r = runNotice('consult', `${markLine(current - 1)}\n${agentsBody}`);
+			const line = r.notices[0] || '';
+			const ok = r.notices.length === 1 && line.includes(`この写し：v${current - 1}`) && line.includes(`今の版：v${current}`) && line.includes('repo-files/codex/AGENTS.md') && line.includes('AGENTS.md）が、テンプレートの古い版です') && line.includes('まーちゅうに伝えてください') && same(r);
+			return [ok, nd(r)];
+		});
+	}
+
+	noticeCase('印が無ければ「印なし」と出る（review でも出る）', () => {
+		const r = runNotice('review', agentsBody);
+		return [r.notices.length === 1 && r.notices[0].includes('この写し：印なし') && r.code === 0 && r.called, nd(r)];
+	});
+
+	noticeCase('check でも、古ければ出る。終了コード 0 で CHECK: ok は今までどおり', () => {
+		const r = runNotice('check', agentsBody);
+		return [r.notices.length === 1 && r.code === 0 && !r.called && /^CHECK: ok/m.test(r.stdout), nd(r)];
+	});
+
+	noticeCase('コンテナの節の印だけの写しは「印なし」と扱う', () => {
+		const r = runNotice('consult', `<!-- ai-team: container-review v${current} -->\n${agentsBody}`);
+		return [r.notices.length === 1 && r.notices[0].includes('この写し：印なし') && same(r), nd(r)];
+	});
+
+	noticeCase('ファイルが無いとき、check では出ない', () => {
+		const r = runNotice('check', null);
+		return [r.notices.length === 0 && r.code === 0 && /^CHECK: ok/m.test(r.stdout), nd(r)];
+	});
+
+	noticeCase('ファイルが無いとき、consult では「ありません」と出る。終了コードと返事は今までどおり', () => {
+		const r = runNotice('consult', null);
+		return [r.notices.length === 1 && r.notices[0].includes('がありません') && r.notices[0].includes('「導入」の「PC ごとに1回」の3') && same(r), nd(r)];
+	});
+
+	noticeCase('古い写しなら、image でも1行出る（image は IMAGE_PATH が無いので終了コード 2 で止まる）', () => {
+		const r = runNotice('image', agentsBody);
+		return [r.notices.length === 1 && r.notices[0].includes('この写し：印なし') && r.code === 2 && r.called, nd(r)];
+	});
+
+	noticeCase('-Container で AGENTS.md が無いとき、お知らせの行は出ない（止まってよい）', () => {
+		const r = runNotice('review', null, { container: true });
+		return [r.notices.length === 0, nd(r)];
+	});
+
+	noticeCase('古い写しのお知らせに、健さんを使わないなら気にしなくてよいと書いてある', () => {
+		const r = runNotice('consult', agentsBody);
+		return [r.notices.length === 1 && r.notices[0].includes('気にしなくてよい') && same(r), nd(r)];
+	});
+
+	noticeCase('UTF-16LE（BOM 付き）の今の版の印を読む（出ない）', () => {
+		const r = runNotice('consult', Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(`${markLine(current)}\r\n${agentsBody}`, 'utf16le')]));
+		return [r.notices.length === 0 && same(r), nd(r)];
+	});
+
+	noticeCase('新しい版（プラグインが古い）なら、出ない', () => {
+		const r = runNotice('consult', `${markLine(current + 1)}\n${agentsBody}`);
+		return [r.notices.length === 0 && same(r), nd(r)];
+	});
+
+	if (current >= 1) {
+		noticeCase('同じ名前の印が2つあれば、小さい版を採る（古い扱いで出る）', () => {
+			const r = runNotice('consult', `${markLine(current)}\n${agentsBody}\n${markLine(current - 1)}\n`);
+			return [r.notices.length === 1 && r.notices[0].includes(`この写し：v${current - 1}`), nd(r)];
+		});
+	}
+
+	noticeCase('BOM と CRLF でも、印を読む（今の版なら出ない）', () => {
+		const r = runNotice('consult', `\uFEFF${markLine(current)}\r\n# Global Rules（健さん）\r\n`);
+		return [r.notices.length === 0 && same(r), nd(r)];
+	});
+
+	noticeCase('印は1行目でなくても読む', () => {
+		const r = runNotice('consult', `# 自分用の見出し\n${markLine(current)}\n${agentsBody}`);
+		return [r.notices.length === 0 && same(r), nd(r)];
+	});
+
+	// 仮の置き場所に置いた json を、ラッパーが本当に読んでいるか（下の「出さない」の確かめが、置き場所の取り違えで通らないように）
+	noticeCase('仮の置き場所の template-versions.json を読む（印なしなら出す）', () => {
+		const r = runNotice('consult', agentsBody, { versionsText: j({ 'codex-agents': { version: current, sha256: '' } }) });
+		return [r.notices.length === 1 && same(r), nd(r)];
+	});
+
+	for (const [label, text] of [
+		['無い', null],
+		['JSON として壊れている', '{ not json'],
+		['形が違う（version が文字列）', j({ 'codex-agents': { version: '1' } })],
+		['形が違う（version が負）', j({ 'codex-agents': { version: -1 } })],
+		['形が違う（codex-agents が無い）', j({ ganesha: { version: 1 } })],
+	]) {
+		noticeCase(`template-versions.json が${label}なら、出さず、止まらない`, () => {
+			const r = runNotice('consult', agentsBody, { versionsText: text });
+			return [r.notices.length === 0 && same(r), nd(r)];
+		});
+	}
+}
+
 finish();
