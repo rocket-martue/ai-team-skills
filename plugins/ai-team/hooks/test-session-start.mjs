@@ -14,6 +14,7 @@ const MAX_LENGTH = 10000;
 const here = path.dirname(fileURLToPath(import.meta.url));
 const realHook = path.join(here, 'session-start.mjs');
 const realRules = path.resolve(here, '..', 'docs', 'team-rules.md');
+const realVersions = path.resolve(here, '..', 'template-versions.json');
 
 let failed = 0;
 
@@ -57,6 +58,8 @@ function fake(name, rules) {
 	mkdirSync(path.join(root, 'docs'), { recursive: true });
 	copyFileSync(realHook, path.join(root, 'hooks', 'session-start.mjs'));
 	copyFileSync(path.join(here, 'ai-team-config.mjs'), path.join(root, 'hooks', 'ai-team-config.mjs'));
+	// 版の一覧（template-versions.json）は、フックの1つ上（hooks/../template-versions.json）に置く
+	copyFileSync(realVersions, path.join(root, 'template-versions.json'));
 	if (rules !== null) {
 		writeFileSync(path.join(root, 'docs', 'team-rules.md'), rules, 'utf8');
 	}
@@ -253,6 +256,141 @@ try {
 		'呼び名：1万文字を超えて Read を促す文になるときも、対応の行は入る',
 		hugeNamedResult.context.includes('Read で読んでから作業すること') && hugeNamedResult.context.includes(`${NAMES_HEAD}ガネーシャ＝アヤ`)
 	);
+
+	// ---- Ganesha.md の版の印（#137） ----
+	// 今の版は本物の template-versions.json から読む（決め打ちしない。後で v2 に上げても落ちない）
+	const GANESHA_HEAD = 'docs/team/Ganesha.md は、テンプレートの古い版';
+	const currentVersion = JSON.parse(readFileSync(realVersions, 'utf8')).ganesha.version;
+	const markOf = (v) => `<!-- ai-team: ganesha v${v} -->`;
+	const body = '# ガネーシャ\n\n@common-rules.md\n';
+
+	// docs/team/Ganesha.md を置いた仮のリポジトリの根を返す（text が null なら置かない）
+	function ganeshaProject(name, text) {
+		const root = path.join(sandbox, name);
+		mkdirSync(root, { recursive: true });
+		if (text !== null) {
+			mkdirSync(path.join(root, 'docs', 'team'), { recursive: true });
+			writeFileSync(path.join(root, 'docs', 'team', 'Ganesha.md'), text, 'utf8');
+		}
+
+		return root;
+	}
+	const ganeshaOf = (name, text) => call(realHook, ganeshaProject(name, text));
+
+	const gCurrent = ganeshaOf('g-current', `${markOf(currentVersion)}\n${body}`);
+	check('Ganesha.md：今の版なら、知らせは入らず、本文は入る', gCurrent.status === 0 && !gCurrent.context.includes(GANESHA_HEAD) && gCurrent.context.includes(rulesText.trim()));
+
+	const gNone = ganeshaOf('g-none', body);
+	check(
+		'Ganesha.md：印が無ければ、「印なし」と今の版を書いた1行が入る（終了コード 0・本文は入る）',
+		gNone.status === 0 && gNone.context.includes(`${GANESHA_HEAD}（この写し：印なし、今の版：v${currentVersion}）`) && gNone.context.includes('repo-files/docs/team/Ganesha.md') && gNone.context.includes('別の PR') && gNone.context.includes(rulesText.trim())
+	);
+	check('Ganesha.md：知らせの1行は、頭の行の次（本文の前）にある', gNone.context.indexOf(GANESHA_HEAD) > 0 && gNone.context.indexOf(GANESHA_HEAD) < gNone.context.indexOf(rulesText.trim().slice(0, 20)));
+
+	if (currentVersion >= 1) {
+		const gOld = ganeshaOf('g-old', `${markOf(currentVersion - 1)}\n${body}`);
+		check('Ganesha.md：古い版なら、この写しの版と今の版を書いた1行が入る', gOld.status === 0 && gOld.context.includes(`${GANESHA_HEAD}（この写し：v${currentVersion - 1}、今の版：v${currentVersion}）`));
+	}
+
+	const gNew = ganeshaOf('g-new', `${markOf(currentVersion + 1)}\n${body}`);
+	check('Ganesha.md：新しい版（プラグインが古い）なら、知らせは入らない', gNew.status === 0 && !gNew.context.includes(GANESHA_HEAD));
+
+	const gMissing = ganeshaOf('g-missing', null);
+	check('Ganesha.md：ファイルが無ければ、知らせは入らず、終了コード 0', gMissing.status === 0 && !gMissing.context.includes(GANESHA_HEAD) && gMissing.context.includes(rulesText.trim()));
+
+	const gCrlf = ganeshaOf('g-crlf', `\uFEFF${markOf(currentVersion)}\r\n# ガネーシャ\r\n`);
+	check('Ganesha.md：BOM と CRLF でも、印を読む（今の版なら知らせは入らない）', gCrlf.status === 0 && !gCrlf.context.includes(GANESHA_HEAD));
+
+	const gMiddle = ganeshaOf('g-middle', `# 自分用の見出し\n${markOf(currentVersion)}\n${body}`);
+	check('Ganesha.md：印は1行目でなくても読む', !gMiddle.context.includes(GANESHA_HEAD));
+
+	const gTwo = ganeshaOf('g-two', `${markOf(currentVersion)}\n${body}\n${markOf(currentVersion - 1)}\n`);
+	check('Ganesha.md：同じ名前の印が2つあれば、小さい版を採る（古い扱いで知らせが入る）', currentVersion < 1 || gTwo.context.includes(`この写し：v${currentVersion - 1}、`));
+
+	const gOther = ganeshaOf('g-other', `<!-- ai-team: container-review v${currentVersion} -->\n${body}`);
+	check('Ganesha.md：ほかの名前の印だけなら「印なし」と扱う', gOther.context.includes('この写し：印なし'));
+
+	// 今の版の一覧が無い・壊れている・形が違うときは、足さず、終了コード 0
+	for (const [label, text] of [
+		['無い', null],
+		['JSON として壊れている', '{ not json'],
+		['形が違う（version が文字列）', JSON.stringify({ ganesha: { version: '1' } })],
+		['形が違う（version が負）', JSON.stringify({ ganesha: { version: -1 } })],
+		['形が違う（ganesha が無い）', JSON.stringify({ 'codex-agents': { version: 1 } })],
+	]) {
+		const f = fake(`g-json-${label}`, 'x');
+		if (text === null) {
+			rmSync(path.join(path.dirname(path.dirname(f.hook)), 'template-versions.json'));
+		} else {
+			writeFileSync(path.join(path.dirname(path.dirname(f.hook)), 'template-versions.json'), text, 'utf8');
+		}
+		const r = call(f.hook, ganeshaProject(`g-json-proj-${label}`, body));
+		check(`Ganesha.md：template-versions.json が${label}なら、知らせは入らず、終了コード 0・本文は入る`, r.status === 0 && !r.context.includes(GANESHA_HEAD) && r.context.includes('x'));
+	}
+
+	// worktree：worktree 側が古くても、メインが今の版か新しい版なら足さない。メインも古ければ足す
+	function worktreeGanesha(name, wtText, mainText) {
+		const wt = worktreeOf(name, null);
+		const main = path.join(sandbox, `${name}-main`);
+		for (const [dir, text] of [[wt, wtText], [main, mainText]]) {
+			if (text !== null) {
+				mkdirSync(path.join(dir, 'docs', 'team'), { recursive: true });
+				writeFileSync(path.join(dir, 'docs', 'team', 'Ganesha.md'), text, 'utf8');
+			}
+		}
+
+		return call(realHook, wt);
+	}
+	const wtMainCurrent = worktreeGanesha('g-wt-main-current', body, `${markOf(currentVersion)}\n${body}`);
+	check('Ganesha.md・worktree：worktree 側が古くても、メインが今の版なら、知らせは入らない', wtMainCurrent.status === 0 && !wtMainCurrent.context.includes(GANESHA_HEAD));
+
+	const wtMainNew = worktreeGanesha('g-wt-main-new', body, `${markOf(currentVersion + 1)}\n${body}`);
+	check('Ganesha.md・worktree：メインが新しい版でも、知らせは入らない', !wtMainNew.context.includes(GANESHA_HEAD));
+
+	const wtMainOld = worktreeGanesha('g-wt-main-old', body, body);
+	check('Ganesha.md・worktree：メインも古ければ、知らせが入る', wtMainOld.status === 0 && wtMainOld.context.includes(GANESHA_HEAD));
+
+	const wtMainNoFile = worktreeGanesha('g-wt-main-nofile', body, null);
+	check('Ganesha.md・worktree：メインに Ganesha.md が無ければ、worktree 側の古い写しで知らせが入る', wtMainNoFile.context.includes(GANESHA_HEAD));
+
+	const wtNoFile = worktreeGanesha('g-wt-nofile', null, `${markOf(currentVersion)}\n${body}`);
+	check('Ganesha.md・worktree：worktree 側に Ganesha.md が無ければ、知らせは入らない', !wtNoFile.context.includes(GANESHA_HEAD));
+
+	// プロジェクトの根がリポジトリの下のフォルダ（wt/sub）のとき、メイン側も同じ相対の場所（main/sub）の Ganesha.md を見る
+	function worktreeSubGanesha(name, mainSubText, mainRootText) {
+		const wt = worktreeOf(name, null);
+		const main = path.join(sandbox, `${name}-main`);
+		const put = (dir, text) => {
+			mkdirSync(path.join(dir, 'docs', 'team'), { recursive: true });
+			writeFileSync(path.join(dir, 'docs', 'team', 'Ganesha.md'), text, 'utf8');
+		};
+		put(path.join(wt, 'sub'), body);
+		if (mainSubText !== null) put(path.join(main, 'sub'), mainSubText);
+		if (mainRootText !== null) put(main, mainRootText);
+
+		return call(realHook, path.join(wt, 'sub'));
+	}
+	const wtSubCurrent = worktreeSubGanesha('g-wt-sub-current', `${markOf(currentVersion)}\n${body}`, null);
+	check('Ganesha.md・worktree の下のフォルダ：メインの同じ場所の写しが今の版なら、知らせは入らない', wtSubCurrent.status === 0 && !wtSubCurrent.context.includes(GANESHA_HEAD));
+
+	const wtSubRootOnly = worktreeSubGanesha('g-wt-sub-rootonly', body, `${markOf(currentVersion)}\n${body}`);
+	check('Ganesha.md・worktree の下のフォルダ：メインの根の写しは見ない（同じ場所の写しが古ければ知らせが入る）', wtSubRootOnly.context.includes(GANESHA_HEAD));
+
+	// UTF-16（LE・BE の BOM 付き）で保存された写しも読む（今の版なら知らせは入らない）
+	const utf16le = (text) => Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')]);
+	const utf16be = (text) => Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from(text, 'utf16le').swap16()]);
+	for (const [label, enc] of [['LE', utf16le], ['BE', utf16be]]) {
+		const root = ganeshaProject(`g-utf16${label}`, null);
+		mkdirSync(path.join(root, 'docs', 'team'), { recursive: true });
+		writeFileSync(path.join(root, 'docs', 'team', 'Ganesha.md'), enc(`${markOf(currentVersion)}\r\n${body}`));
+		const r = call(realHook, root);
+		check(`Ganesha.md：UTF-16${label}（BOM 付き）でも、印を読む（今の版なら知らせは入らない）`, r.status === 0 && !r.context.includes(GANESHA_HEAD));
+	}
+
+	// 1万文字を超えて Read を促す文になるときも、知らせの1行は入る（呼び名の1行と同じ）
+	const hugeG = fake('huge-ganesha', 'あ'.repeat(MAX_LENGTH + 100));
+	const hugeGResult = call(hugeG.hook, ganeshaProject('g-huge-proj', body));
+	check('Ganesha.md：Read を促す文になるときも、知らせの1行は入る', hugeGResult.context.includes('Read で読んでから作業すること') && hugeGResult.context.includes(GANESHA_HEAD));
 } finally {
 	rmSync(sandbox, { recursive: true, force: true });
 }

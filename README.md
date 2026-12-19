@@ -86,7 +86,7 @@ claude --version
    このリポジトリが `<ホーム>\.claude\plugins\marketplaces\ai-team-skills\` に写される。次の「使うリポジトリごと」で写すファイル（`repo-files\`）もここにあるので、このリポジトリを別に clone しなくてよい
 
 2. 自動更新をオンにする（このリポジトリにマージされた直しが、自動で届くようになる）。Claude Code のセッションで `/plugin` → Marketplaces → ai-team-skills → 「Enable auto-update」。または、`<ホーム>\.claude\settings.json` の `extraKnownMarketplaces` の `ai-team-skills` に `"autoUpdate": true` を書く
-3. 健さんを使うときだけ：Codex CLI を入れてログインし（`npm install -g @openai/codex`・`codex login`）、`<ホーム>\.claude\plugins\marketplaces\ai-team-skills\repo-files\codex\AGENTS.md` を `<CODEX_HOME>\AGENTS.md`（既定は `<ホーム>\.codex\AGENTS.md`）に写す
+3. 健さんを使うときだけ：Codex CLI を入れてログインし（`npm install -g @openai/codex`・`codex login`）、`<ホーム>\.claude\plugins\marketplaces\ai-team-skills\repo-files\codex\AGENTS.md` を `<CODEX_HOME>\AGENTS.md`（既定は `<ホーム>\.codex\AGENTS.md`）に写す。1行目の `<!-- ai-team: codex-agents vN -->` は版の印なので消さない。写しが古くなると、健さんを呼んだときに `invoke-codex: お知らせ（止めていません）：` で始まる1行が出る（止まらない）。出たら、この3で写し直す（「導入済みのリポジトリへの反映」の「版の印」）
 
 ### 使うリポジトリごと
 
@@ -149,7 +149,7 @@ VS Code の新しいセッションを Manual モードで開いて、ガネー�
    node "<ホーム>/.claude/plugins/cache/ai-team-skills/ai-team/<版>/skills/codex/scripts/invoke-codex.mjs" -Mode check
    ```
 
-   2つ目は健さんを呼ばず、`CHECK: ok（…）` を返すだけ（Codex の枠を使わない）。Codex CLI が入っていなくても打てる（`-Container` を付けないとき）。1つ目は settings.json の allow が効いている印で、記録（`<ホーム>/.claude/projects/<プロジェクト>/<セッション>.jsonl`）の、そのツールの結果の `permissionDecision` が `"source":"config"` になる。2つ目は、settings.json の allow ではなく、プラグインのフック（`guard-bash.mjs`）が本物のラッパーだけ通す。記録の `permissionDecision` は `"source":"hook","reasonType":"hook"` になる（Claude Code 2.1.312 で確かめた）
+   2つ目は健さんを呼ばず、`CHECK: ok（…）` を返すだけ（Codex の枠を使わない）。健さんの AGENTS.md が古い（版の印が無い・今の版より小さい）ときは、`invoke-codex: お知らせ（止めていません）：` で始まる1行も出る（失敗ではない。写し直す。健さんを使わず、Codex を自分用の決まりで使っているなら、気にしなくてよい。写し直すと自分用の AGENTS.md が上書きされる）。Codex CLI が入っていなくても打てる（`-Container` を付けないとき）。1つ目は settings.json の allow が効いている印で、記録（`<ホーム>/.claude/projects/<プロジェクト>/<セッション>.jsonl`）の、そのツールの結果の `permissionDecision` が `"source":"config"` になる。2つ目は、settings.json の allow ではなく、プラグインのフック（`guard-bash.mjs`）が本物のラッパーだけ通す。記録の `permissionDecision` は `"source":"hook","reasonType":"hook"` になる（Claude Code 2.1.312 で確かめた）
 
 確かめが済んだら、下の「使い方」のとおりにガネーシャに頼めば使える。
 
@@ -188,6 +188,10 @@ VS Code の新しいセッションを Manual モードで開いて、ガネー�
 - すぐ入れたいときだけ手で打つ：PC ごとに `claude plugin marketplace update ai-team-skills`、リポジトリごとに根で `claude plugin update ai-team@ai-team-skills --scope project`、そのあと VS Code を開き直す。入った版は `<ホーム>/.claude/plugins/installed_plugins.json` の ai-team の記録のうち、scope が project で projectPath がそのリポジトリのものの `gitCommitSha`
 - **リポジトリ側（`repo-files/` の中身）は手で反映する。** `docs/team/Ganesha.md`・`common-rules.md` を今の版に差し替えて、固有の分（チェックコマンドなど）を戻す。写す元は、マーケットプレイスの中の `repo-files\`（新しい版が届いた後に。急ぐなら `claude plugin marketplace update ai-team-skills` を打ってから）か、このリポジトリの作業ツリー。`.claude/ai-team.json` に古い `plannerWritable` が残っていても動く（読み捨てる）
 - プラグインだけ先に届いて、リポジトリ側の文書が古いままの間は、ガネーシャはチーム共通の決まり（team-rules.md）に従い、まーちゅうに差し替えを伝える（team-rules.md の「作業の進め方」に書いてある）
+- **版の印（#137）。** 手で写すファイルのうち、`repo-files/codex/AGENTS.md`（`<!-- ai-team: codex-agents vN -->`）と `repo-files/docs/team/Ganesha.md`（`<!-- ai-team: ganesha vN -->`）には、1行目に版の印がある。今の版はプラグインの `template-versions.json`。写しが古い（印が無い・今の版より小さい）と、AGENTS.md は健さんのラッパーが標準エラーに1行、Ganesha.md は SessionStart フックがガネーシャの文脈に1行、知らせる（どちらも止めない。新しい版・今の版のときは何も出ない）
+  - 印の意味は「この版のひな形の中身が、全部入っている」。印の行だけを足して知らせを止めない。自分用に書き換えた写しは、ひな形のその版までの変わった所を入れてから、印の版を上げる。変わった所は、ai-team-skills の `repo-files/` のそのファイルの履歴（GitHub の History）で見る
+  - 印はファイルのどの行にあってもよく、名前が同じ印が2つ以上あれば一番小さい版を採る。コンテナの節の印（`container-review`）は別の印で、版の比べには使わない（節だけ足した写しは「印なし」と扱う）
+  - `common-rules.md`・`settings.json`・`ai-team.json`・CLAUDE.md と .gitignore の追記には印を入れない（案件ごとに書き足すので、版でまるごとは比べられない）
 - **allow を絞った版（#109）からは、健さんのラッパーはプラグインのフックで通す。** 決まりの書き方では、リポジトリの中に置いた偽物のラッパーを外せないため。**先にプラグインを新しい版にする**（上の手順）。そのあとで、各リポジトリの `.claude/settings.json` を次のように直す。逆の順だと、古い版の間は健さんの呼び出しが確認に回り、バックグラウンドの gh-pr などが止まる
   - allow から次の4行を消す：`Bash(git show:*)`・`Bash(vendor/bin/phpcs:*)`・`Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File "*/ai-team-skills/ai-team/*/skills/codex/scripts/invoke-codex.ps1" *)`・`Bash(node "*/ai-team-skills/ai-team/*/skills/codex/scripts/invoke-codex.mjs" *)`（phpcs は、PR の中身を信じられる案件だけ残してよい）
   - deny に、`repo-files/claude/settings.json` の次の行を写す（`Bash(...)` と `PowerShell(...)` の両方）：`git show` の秘密情報の名前（`*wp-config.php*`・`*.env*`・`*.dev.vars*`・`*.kv/*`）と、`--output`（`git diff *--output*`・`git log *--output*`・`git show *--output*`）
@@ -243,7 +247,7 @@ VS Code の新しいセッションを Manual モードで開いて、ガネー�
 **PC ごとに1回**
 
 1. Docker Desktop（Linux は Docker Engine）を入れて起動する
-2. 健さんの AGENTS.md に、テンプレート（`repo-files/codex/AGENTS.md`）の `<!-- ai-team: container-review v1 -->` の行で始まる節（「コンテナの中のレビュー」）を写す。自分用に書き換えた AGENTS.md なら、その節だけ足す。無いと `-Container` は止まる
+2. 健さんの AGENTS.md に、テンプレート（`repo-files/codex/AGENTS.md`）の `<!-- ai-team: container-review v1 -->` の行で始まる節（「コンテナの中のレビュー」）を写す。自分用に書き換えた AGENTS.md なら、その節を足す。印の行（`<!-- ai-team: codex-agents vN -->`）は、ひな形のその版の中身を全部入れてから足す（「導入済みのリポジトリへの反映」の「版の印」）。節だけ足した写しは、健さんを呼ぶたびに「印なし」のお知らせが出る。節が無いと `-Container` は止まる
 3. リポジトリの根で、ガネーシャに `-Mode check -Container` を打ってもらう（イメージを作る。初回は数分）。「コンテナ用のログインがありません」と出たら、次に進む
 4. ChatGPT の設定（セキュリティ）で「デバイスコードによるサインインを有効にする」を一時的にオンにし、止める文に出た `docker run --rm -it -v ai-team-codex-home:/root/.codex ai-team-codex:<版> codex login --device-auth` を PowerShell で打ってログインする。済んだら設定をオフに戻す（ログインはそのまま使える）
 
@@ -278,10 +282,11 @@ VS Code の新しいセッションを Manual モードで開いて、ガネー�
 | `skills/codex/` | 健さんの呼び方と、ラッパー `scripts/invoke-codex.mjs`（Node.js。この PC では read-only・秘密情報の照らし合わせ・返事は標準出力に出すだけ。`-Container` のときはコンテナの中で動かす）。`scripts/invoke-codex.ps1` は、前の呼び方を残すための中継。`container/Dockerfile` は `-Container` のイメージ |
 | `hooks/guard-code-edit.mjs` | 編集のガード。秘密情報のファイルと、リポジトリの外（メモリ・計画ファイル・scratchpad を除く）の編集だけを止める。誰が編集するかは見ない |
 | `hooks/guard-bash.mjs` | Bash のフック。健さんのラッパー（`invoke-codex.mjs`・`invoke-codex.ps1`）の本物の呼び出しだけ、確認なしで通す（allow を返すか、何も返さないかだけ。ask・deny は返さない）。本物とは、プラグインのキャッシュ（フック自身の根）かマーケットプレイスの写しの `skills/codex/scripts/` にあるもので、リンクをたどった実体で比べる。前に `cd <パス> && ` が付いてもよい。`node` とパスの間に何か入る形・引数に `;`・`&&`・`$(…)` などがつく形・偽物は、何も返さずに今の決まりに任せる |
-| `hooks/session-start.mjs` | team-rules.md をセッションの始めに入れる |
+| `hooks/session-start.mjs` | team-rules.md をセッションの始めに入れる。`docs/team/Ganesha.md` の写しが古いときは、差し替えを伝える1行も入れる |
+| `template-versions.json` | 手で写すひな形（`repo-files/codex/AGENTS.md`・`repo-files/docs/team/Ganesha.md`）の今の版（`version`）と、中身の `sha256`。ラッパーとフックは `version` だけを読む。`sha256` は、ひな形からそのファイル自身の印の行だけを除き、改行を LF にそろえた中身のハッシュ（コンテナの節の印は中身として数える）。**ひな形の中身を変える PR では、ひな形の印の行と `version` を1つ上げ、`sha256` を直す。** 表記だけの直しで、写し直してもらうほどでなければ、版は上げずに `sha256` だけ直してよい（PR の本文にそう書く）。`scripts/test-template-versions.mjs` が、印と `version` が同じか、中身が `sha256` と同じかを見て、違えば落ちる（新しい `sha256` も出す）。落ちたら、版を上げるか `sha256` だけ直すかを選ぶ |
 | `hooks/ai-team-config.mjs` | ガードとラッパーが使う判定の部品（秘密情報の既定の一覧・`.claude/ai-team.json` の読み込み） |
 | `scripts/adversary-diff.mjs` | 藤さんが読む差分を、秘密情報のパス（既定の4つと `secretPatterns`。ガードと同じ判定）を外して出す。ファイルは作らない |
-| `hooks/test-*.mjs`・`skills/codex/scripts/test-invoke-codex.mjs`・`scripts/test-adversary-diff.mjs` | 確かめのスクリプト（依存なし） |
+| `hooks/test-*.mjs`・`skills/codex/scripts/test-invoke-codex.mjs`・`scripts/test-adversary-diff.mjs`・`scripts/test-template-versions.mjs` | 確かめのスクリプト（依存なし） |
 
 ### リポジトリ側（`repo-files/` の中身を写す）
 
@@ -309,10 +314,11 @@ VS Code の新しいセッションを Manual モードで開いて、ガネー�
 
 ## このリポジトリで打つチェックコマンド
 
-触ったファイルに当たるものだけ打つ（`.md` だけの直しなら、打つものは無い）。
+触ったファイルに当たるものだけ打つ（`.md` だけの直しなら、打つものは無い。ただし、下の表の `repo-files/codex/AGENTS.md`・`repo-files/docs/team/Ganesha.md` を除く）。
 
 | 触ったもの | 打つもの |
 | --- | --- |
+| `repo-files/codex/AGENTS.md`・`repo-files/docs/team/Ganesha.md`・`plugins/ai-team/template-versions.json` | `node plugins/ai-team/scripts/test-template-versions.mjs`（版を上げるか `sha256` だけ直すかは、落ちたときの文のとおり） |
 | `repo-files/claude/settings.json`・`plugins/ai-team/hooks/guard-code-edit.mjs`・`hooks/ai-team-config.mjs`・`hooks/hooks.json` | `node plugins/ai-team/hooks/test-guard-code-edit.mjs` |
 | `plugins/ai-team/hooks/guard-bash.mjs`・`hooks/hooks.json` | `node plugins/ai-team/hooks/test-guard-bash.mjs` |
 | `plugins/ai-team/hooks/session-start.mjs`・`plugins/ai-team/docs/team-rules.md`（1万文字の上限） | `node plugins/ai-team/hooks/test-session-start.mjs` |
