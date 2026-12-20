@@ -205,7 +205,7 @@ VS Code の新しいセッションを Manual モードで開いて、ガネー�
 - 「藤さんに見てもらって」→ ガネーシャが計画書のパスと比べるブランチの片方か両方だけを渡して `ai-team:adversary` を呼ぶ（自分の結論は渡さない）
 - 「健さんに聞いて」「健さんにレビューして」→ スキル `codex` の `consult`・`review`
 - 「純ちゃんに見てもらって」→ `/code-review`（枠の消費が大きい）
-- 「セキュリティを見て」→ `/security-review`（今のブランチの未マージの変更を、脆弱性の観点だけで見る。報告だけで直さない）
+- 「セキュリティを見て」→ `/security-review`（今のブランチの未マージの変更を、脆弱性の観点だけで見る。報告だけで直さない。読む対象を指せないので、セッションの根と作業の根が違うとき〔セッションの根はメインのまま worktree で作業しているときなど〕は使わない）
 
 指摘は、ガネーシャが一次データで確かめてから採る。コミット・PR は頼まれたときだけ。マージはまーちゅう。
 
@@ -285,8 +285,9 @@ VS Code の新しいセッションを Manual モードで開いて、ガネー�
 | `hooks/session-start.mjs` | team-rules.md をセッションの始めに入れる。`docs/team/Ganesha.md` の写しが古いときは、差し替えを伝える1行も入れる |
 | `template-versions.json` | 手で写すひな形（`repo-files/codex/AGENTS.md`・`repo-files/docs/team/Ganesha.md`）の今の版（`version`）と、中身の `sha256`。ラッパーとフックは `version` だけを読む。`sha256` は、ひな形からそのファイル自身の印の行だけを除き、改行を LF にそろえた中身のハッシュ（コンテナの節の印は中身として数える）。**ひな形の中身を変える PR では、ひな形の印の行と `version` を1つ上げ、`sha256` を直す。** 表記だけの直しで、写し直してもらうほどでなければ、版は上げずに `sha256` だけ直してよい（PR の本文にそう書く）。`scripts/test-template-versions.mjs` が、印と `version` が同じか、中身が `sha256` と同じかを見て、違えば落ちる（新しい `sha256` も出す）。落ちたら、版を上げるか `sha256` だけ直すかを選ぶ |
 | `hooks/ai-team-config.mjs` | ガードとラッパーが使う判定の部品（秘密情報の既定の一覧・`.claude/ai-team.json` の読み込み） |
+| `scripts/review-paths-check.mjs` | 純ちゃんと `/security-review` を呼ぶ前に、見せる差分のファイル名だけを照らす（既定の4つと `secretPatterns`・照らせない名前〔リンクを通る名前・入れ子のリポジトリ〕。ガードと同じ判定）。0 と印が出たら呼ぶ。Bash ツールで `-C <作業の根> <基準>` を付けて打つ。ファイルは作らない |
 | `scripts/adversary-diff.mjs` | 藤さんが読む差分を、秘密情報のパス（既定の4つと `secretPatterns`。ガードと同じ判定）を外して出す。ファイルは作らない |
-| `hooks/test-*.mjs`・`skills/codex/scripts/test-invoke-codex.mjs`・`scripts/test-adversary-diff.mjs`・`scripts/test-template-versions.mjs` | 確かめのスクリプト（依存なし） |
+| `hooks/test-*.mjs`・`skills/codex/scripts/test-invoke-codex.mjs`・`scripts/test-adversary-diff.mjs`・`scripts/test-review-paths-check.mjs`・`scripts/test-template-versions.mjs` | 確かめのスクリプト（依存なし） |
 
 ### リポジトリ側（`repo-files/` の中身を写す）
 
@@ -323,7 +324,7 @@ VS Code の新しいセッションを Manual モードで開いて、ガネー�
 | `plugins/ai-team/hooks/guard-bash.mjs`・`hooks/hooks.json` | `node plugins/ai-team/hooks/test-guard-bash.mjs` |
 | `plugins/ai-team/hooks/session-start.mjs`・`plugins/ai-team/docs/team-rules.md`（1万文字の上限） | `node plugins/ai-team/hooks/test-session-start.mjs` |
 | `plugins/ai-team/skills/codex/scripts/`・`hooks/ai-team-config.mjs` | `node plugins/ai-team/skills/codex/scripts/test-invoke-codex.mjs` |
-| `plugins/ai-team/scripts/`・`hooks/ai-team-config.mjs` | `node plugins/ai-team/scripts/test-adversary-diff.mjs` |
+| `plugins/ai-team/scripts/`・`hooks/ai-team-config.mjs` | `node plugins/ai-team/scripts/test-adversary-diff.mjs` と `node plugins/ai-team/scripts/test-review-paths-check.mjs` |
 | `.claude-plugin/`・`plugins/ai-team/.claude-plugin/`・スキルやエージェントの追加・名前の変更 | `claude plugin validate .` と `claude plugin validate plugins/ai-team` |
 
 - `claude plugin validate` は `--strict` を付けない（`version` を書かないので必ず失敗する）。終了コード 0 で、警告が `version` が無いことだけならよい
