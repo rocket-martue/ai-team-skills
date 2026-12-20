@@ -98,7 +98,7 @@ claude --version
    | `claude\ai-team.json` | `.claude\ai-team.json`（既にあれば、足した `secretPatterns` を残す） |
    | `docs\team\Ganesha.md`・`docs\team\common-rules.md` | `docs\team\` |
    | `CLAUDE.md.snippet` の中身 | `CLAUDE.md` の先頭に、コメントの行も含めてそのまま足す（無ければ作る）。中身はコメント1行と、`@docs/team/Ganesha.md` の取り込み1行 |
-   | `gitignore.snippet` の中身 | `.gitignore` に足す（`.claude/worktrees/` の1行） |
+   | `gitignore.snippet` の中身 | `.gitignore` に足す（`.claude/worktrees/` と `docs/progress/` の2行） |
 
    `.claude\` と `docs\team\` に写す4つのファイルがまだ無いリポジトリなら、次で写せる（`Copy-Item` は同じ名前のファイルを上書きするので、先に2行目で全部 `False` なのを見る。`True` のファイルがあれば、表のとおり手で合わせる）。`CLAUDE.md` と `.gitignore` は VS Code で開いて足す
 
@@ -187,6 +187,7 @@ VS Code の新しいセッションを Manual モードで開いて、ガネー�
 - **プラグインの中身は自動で届く。** 自動更新をオンにしてあれば（「導入」の「PC ごとに1回」の2）、そのリポジトリのセッションで最初のメッセージを送ってから最大10分で、マーケットプレイスと `--scope project` のプラグインが新しい版になる。効くのは、次に VS Code を開き直したときか `/reload-plugins` の後。そのリポジトリでセッションを使わない間は、古い版のまま
 - すぐ入れたいときだけ手で打つ：PC ごとに `claude plugin marketplace update ai-team-skills`、リポジトリごとに根で `claude plugin update ai-team@ai-team-skills --scope project`、そのあと VS Code を開き直す。入った版は `<ホーム>/.claude/plugins/installed_plugins.json` の ai-team の記録のうち、scope が project で projectPath がそのリポジトリのものの `gitCommitSha`
 - **リポジトリ側（`repo-files/` の中身）は手で反映する。** `docs/team/Ganesha.md`・`common-rules.md` を今の版に差し替えて、固有の分（チェックコマンドなど）を戻す。写す元は、マーケットプレイスの中の `repo-files\`（新しい版が届いた後に。急ぐなら `claude plugin marketplace update ai-team-skills` を打ってから）か、このリポジトリの作業ツリー。`.claude/ai-team.json` に古い `plannerWritable` が残っていても動く（読み捨てる）
+- 進み具合の文書（`docs/progress/`）を使うなら、リポジトリの `.gitignore` に `docs/progress/` を足す（team-rules.md の「進み具合の文書」）。もう追跡しているファイルがあれば、`git rm --cached` で追跡を外してから（`.gitignore` に足すだけでは外れない）。無視されていない・追跡しているファイルがあると、ガネーシャは使わずに伝える
 - プラグインだけ先に届いて、リポジトリ側の文書が古いままの間は、ガネーシャはチーム共通の決まり（team-rules.md）に従い、まーちゅうに差し替えを伝える（team-rules.md の「作業の進め方」に書いてある）
 - **版の印（#137）。** 手で写すファイルのうち、`repo-files/codex/AGENTS.md`（`<!-- ai-team: codex-agents vN -->`）と `repo-files/docs/team/Ganesha.md`（`<!-- ai-team: ganesha vN -->`）には、1行目に版の印がある。今の版はプラグインの `template-versions.json`。写しが古い（印が無い・今の版より小さい）と、AGENTS.md は健さんのラッパーが標準エラーに1行、Ganesha.md は SessionStart フックがガネーシャの文脈に1行、知らせる（どちらも止めない。新しい版・今の版のときは何も出ない）
   - 印の意味は「この版のひな形の中身が、全部入っている」。印の行だけを足して知らせを止めない。自分用に書き換えた写しは、ひな形のその版までの変わった所を入れてから、印の版を上げる。変わった所は、ai-team-skills の `repo-files/` のそのファイルの履歴（GitHub の History）で見る

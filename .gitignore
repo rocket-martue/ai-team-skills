@@ -3,3 +3,6 @@ docs/tasks/public-release/
 # 健さん（Codex）と /code-review の返事の保存先（まーちゅうが読むため。Git には入れない）
 docs/tasks/*/codex/
 docs/tasks/*/code-review/
+
+# 進み具合の文書（スケジュール・ジャーナル・やることリスト）
+docs/progress/
