@@ -7,6 +7,14 @@
 //
 // 呼び方：node "${CLAUDE_PLUGIN_ROOT}/scripts/adversary-diff.mjs" [-C <作業の根>] <比べるブランチ>
 // 終了コード：0 = 出せた / 1 = 引数・git の失敗 / 2 = 設定ファイルが壊れている
+//
+// プラグインの外からも呼ばれている：gh-skills の藤さんへの頼みの文（gh-pr/references/adversary-prompt.md）が、マーケットプレイスの写し
+// （$HOME/.claude/plugins/marketplaces/ai-team-skills/plugins/ai-team/scripts/adversary-diff.mjs）を直接打つ（#141）。
+// 写しは自動で更新されるので、次の4つを変えると、頼みの文が黙って古い取り方（git の pathspec）に戻るか、藤さんが差分を読まずに帰る。変えるときは、頼みの文も合わせて直す。
+// - 置き場所：上のパス（頼みの文が test -f で確かめる）
+// - 引数：-C <作業の根> <比べるブランチ>
+// - 出力の節の見出し：「外したパス」など（下の「==」で始まる行）
+// - 終了コード：0 = 出せた / 0 以外 = 差分を読まずに報告する
 
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
