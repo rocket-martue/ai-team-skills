@@ -5,7 +5,7 @@
 // と、codex を呼ばない check（秘密情報と設定ファイルの確かめだけ。allow が効くかを、Codex の枠を使わずに確かめるため）。
 // 実装（ファイルの書き換え）は頼まない。返事は標準出力に出すだけで、保存しない。
 // この PC で動く健さんの sandbox は常に read-only。review・check に -Container を付けると、Docker のコンテナの中で動かし、
-// 健さんにテストも打たせる（コンテナの中だけ workspace-write。#99。流れは docs/tasks/codex-container/plan.md）。
+// 健さんにテストも打たせる（コンテナの中だけ workspace-write。#99。流れは docs/tasks/archive/codex-container/plan.md）。
 //
 // 呼び方（リポジトリの根から、Bash ツールで）:
 //   node "${CLAUDE_PLUGIN_ROOT}/skills/codex/scripts/invoke-codex.mjs" -Mode consult -PromptFile <一時ファイル>
@@ -373,7 +373,7 @@ function runConfigCheck(configModule, checkRoots, paths) {
 }
 
 // ---- コンテナの中のレビュー（-Container。#99） ----
-// 流れと、その理由は docs/tasks/codex-container/plan.md。番号は計画の「流れ」の番号。
+// 流れと、その理由は docs/tasks/archive/codex-container/plan.md。番号は計画の「流れ」の番号。
 
 const IMAGE_NAME = 'ai-team-codex';
 const LOGIN_VOLUME = 'ai-team-codex-home';
