@@ -447,13 +447,17 @@ try {
 		run('設定: 正規表現の記号はただの文字（. は任意の1文字ではない）', { file: p('axb', 'x(1).txt') }, 0);
 	});
 
-	// 導入済みのリポジトリの互換：plannerWritable が残っていても止めない（形は確かめる。中身は使わない）
+	// 導入済みのリポジトリの互換：もう使わないキー plannerWritable が残っていても、知らないキーとして読み捨てる（止めない）
 	withConfig(j({ secretPatterns: [], plannerWritable: [] }), () => {
 		run('互換: plannerWritable が空の配列で残っていても、コードは通る', { file: p('src', 'a.php') }, 0);
 		run('互換: plannerWritable が残っていても、.env は止まる', { file: p('.env') }, 2);
 	});
 	withConfig(j({ plannerWritable: ['data/*.json'] }), () => {
 		run('互換: plannerWritable に中身があっても、ほかの編集は今までどおり', { file: p('src', 'a.php') }, 0);
+	});
+	withConfig(j({ plannerWritable: 'x' }), () => {
+		run('互換: plannerWritable の形が壊れていても、コードは通る', { file: p('src', 'a.php') }, 0);
+		run('互換: plannerWritable の形が壊れていても、.env は止まる', { file: p('.env') }, 2);
 	});
 
 	// 知らないキーは読み捨てる（これより後の版でキーを足しても止めない）
@@ -540,10 +544,9 @@ try {
 		['container に知らないキー', j({ container: { setup: 'npm ci', test: 'npm test', image: 'x' } })],
 		['文字列の配列でない（文字列）', j({ secretPatterns: 'x' })],
 		['文字列の配列でない（数）', j({ secretPatterns: [1] })],
-		['plannerWritable が配列でない', j({ plannerWritable: 'x' })],
 		['最上位が配列', '[]'],
 		['グロブが壊れている [ab]', j({ secretPatterns: ['[ab]'] })],
-		['グロブが壊れている {a,b}', j({ plannerWritable: ['{a,b}'] })],
+		['グロブが壊れている {a,b}', j({ secretPatterns: ['{a,b}'] })],
 		['グロブが空', j({ secretPatterns: [''] })],
 		['グロブが / で始まる', j({ secretPatterns: ['/x'] })],
 		['グロブにバックスラッシュを含む', j({ secretPatterns: ['a\\b'] })],
