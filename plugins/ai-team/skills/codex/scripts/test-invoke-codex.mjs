@@ -456,8 +456,8 @@ expectStop('設定に、知っているキーと大文字小文字だけ違う�
 	commitAll(git, 'init');
 }, { mode: 'consult', word: brokenWord });
 
-expectStop('設定の plannerWritable が [1]: 止まる', ({ git, write }) => {
-	write('.claude/ai-team.json', j({ plannerWritable: [1] }));
+expectStop('設定の secretPatterns が [1]: 止まる', ({ git, write }) => {
+	write('.claude/ai-team.json', j({ secretPatterns: [1] }));
 	commitAll(git, 'init');
 }, { mode: 'consult', word: brokenWord });
 

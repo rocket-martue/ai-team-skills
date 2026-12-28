@@ -22,9 +22,7 @@ export const CONFIG_CANDIDATES = ['.claude/ai-team.json', 'repo-files/claude/ai-
 export const OK_MARK = 'ai-team-config: ok';
 
 // グロブの配列を持つキー。
-// plannerWritable は、ガネーシャが確認なしで編集できるパスを足すキーだった（team-slim で使わなくなった）。
-// 導入済みのリポジトリの .claude/ai-team.json に残っていても止めないよう、形だけ確かめて読み捨てる。
-const GLOB_KEYS = ['secretPatterns', 'plannerWritable'];
+const GLOB_KEYS = ['secretPatterns'];
 
 // 知っているキー（グロブの配列と、呼び名の対応と、コンテナの中のレビューの設定）。
 const CONFIG_KEYS = [...GLOB_KEYS, 'names', 'container'];
