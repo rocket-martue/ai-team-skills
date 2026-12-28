@@ -22,7 +22,7 @@
 - 健さんの決まりは、各 PC の `<CODEX_HOME>/AGENTS.md`（見本はテンプレートの `repo-files/codex/AGENTS.md`）にある。秘密情報の一覧は2か所：「ガネーシャ・メジェドから頼まれたとき」（26行目）と「レビュー（`codex exec review`）で呼ばれたとき」（37行目）。どちらも既定の4つ（`.env*`・`.dev.vars`・`.kv/`・`wp-config.php`）に「など」を付けた形。既定の4つは、テンプレートのフックの `SECRET_PATTERNS` の既定と同じ
 - `consult`・`image` は頼みの文に一覧を書く（codex の SKILL.md の「頼みの文に必ず入れること」。「リポジトリの `guard-code-edit.mjs` の `SECRET_PATTERNS` と同じ一覧」）。`review` は頼みの文を渡せないので、AGENTS.md の決まりだけになる
 - `review` の sandbox は `read-only` で、読むことは止めない（SKILL.md の「注意」）。ラッパーの `review` の前の確かめ（#14）は「健さんに渡る変更」だけを見るので、`.gitignore` で無視された `.wrangler/` を健さんが開くことは縛れない
-- **`review` で AGENTS.md が守られるとは限らない。** `review` は Codex 組み込みのレビューの頼みの文で動き、AGENTS.md の「相対パスで書く」が守られなかった回がある（このリポジトリの `docs/tasks/codex-skill/review.md` の記録）。守られた回もある。だからこのタスクは「決まりを健さんの読む文書に置く」までで、開かないことを保証するものではない（柵であって壁ではない。SKILL.md の「注意」と同じ立場）
+- **`review` で AGENTS.md が守られるとは限らない。** `review` は Codex 組み込みのレビューの頼みの文で動き、AGENTS.md の「相対パスで書く」が守られなかった回がある（このリポジトリの `docs/tasks/archive/codex-skill/review.md` の記録）。守られた回もある。だからこのタスクは「決まりを健さんの読む文書に置く」までで、開かないことを保証するものではない（柵であって壁ではない。SKILL.md の「注意」と同じ立場）
 - 健さんは、作業の根の外のリポジトリも読むことがある（テンプレートと反映先を見比べる相談など）。だから「作業の根のフック」ではなく、**読むリポジトリごとに、その根（git の根）のフック**を見る形にする。作業の根が呼んだ場所次第（ラッパーの `-WorkingDirectory` を省くと呼んだときのディレクトリ）でも、リポジトリの根で数えれば同じになる
 - フックの置き場所は、反映したリポジトリでは `.claude/hooks/guard-code-edit.mjs`、テンプレート置き場（このリポジトリ）では `claude/hooks/guard-code-edit.mjs`
 - hub では `.wrangler/` を、フック・ラッパー・settings.json の `Read` の deny・common-rules にそろえた（hub PR #93）。健さんの AGENTS.md だけ無い

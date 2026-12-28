@@ -9,7 +9,7 @@
 
 健さんのラッパー（`invoke-codex.ps1`）は Windows PowerShell 用で、Mac と Linux（devcontainer を含む）では健さんを使えない。チームの開発者は Mac が多い。Node.js はフックのためにもう前提になっているので、ラッパーを Node.js で書き直す。
 
-PowerShell だったのは、元にしたサンプルのスキルが PowerShell だったため（`docs/tasks/codex-skill/plan.md` 36 行目。Mac・Linux は当時わざと外していた：同 134 行目）。
+PowerShell だったのは、元にしたサンプルのスキルが PowerShell だったため（`docs/tasks/archive/codex-skill/plan.md` 36 行目。Mac・Linux は当時わざと外していた：同 134 行目）。
 
 ## 決めてほしいこと（まーちゅう）
 
@@ -19,7 +19,7 @@ PowerShell だったのは、元にしたサンプルのスキルが PowerShell 
 | D2 | 古い呼び方（`powershell.exe ... invoke-codex.ps1`） | `.ps1` を、受け取った引数をそのまま `invoke-codex.mjs` に渡すだけの中継にして残す。gh-skills の gh-pr（`.ps1` を直書き）と、手で打つ人の呼び方がそのまま動く。消すのは別のイシュー | すぐ消す |
 | D3 | Windows での `codex` の呼び方 | PATH から `codex` を探し、`.exe` ならそのまま、npm のシム（`.cmd`・`.ps1`）なら隣の `node_modules/@openai/codex/bin/codex.js` を、今の node で直接起動する（シェルを通さない。実行ポリシーで止まらない。`.cmd` を通すと引数の引用が崩れる）。隣に無いシム（pnpm・bun などで入れた）は飛ばして PATH の後ろも探し、最後まで使えるものが無いときだけ、見つけたシムのパスと「npm で入れ直すか、`codex.exe` を PATH に置く」を出して止める（藤さんの2巡目の指摘で、前で止めていたのを変えた）。Mac・Linux は `codex` をそのまま起動する | `shell: true` で `codex.cmd` を起動する（引数の引用の扱いが難しい） |
 | D4 | Mac で確かめる手段 | **決定（まーちゅう 2026-10-30）。** マージの前：この PC で Linux のコンテナ（`node:22-bookworm`）でテストを通す。Mac の開発者に頼めるなら、ブランチを clone してテストを1行打ってもらう（任意。テストは偽物の codex で動くので、Codex のインストールもアカウントも要らない）。マージの後：Mac の開発者に、本物の健さんを一度呼んでもらう。動かなければ別のイシューで直す。PR 本文に、Mac でどこまで確かめたかを書く（今の Mac は健さんを使えないので、この PR で悪くなることは無い） | Mac で確かめるまでマージしない |
-| D5 | 導入済みのリポジトリの allow（藤さんの必須 1） | **マージの前に**、導入済みのリポジトリの `.claude/settings.json` に `.mjs` の allow の行を足す（リポジトリごとの小さな PR。足すだけなら、この PR の前でも害は無い）。全部入ってからこの PR をマージする。プラグインは allow を足せず（`docs/tasks/plugin-ai-team/plan.md` 29 行目）、SKILL.md は自動更新ですぐ届くので、順番が逆だと、健さんを呼ぶたびに確認が出る（auto モードでは止まる） | SKILL.md に、Windows は `.ps1`・Mac と Linux は `.mjs` と2つの呼び方を書く（allow の差し替えを急がなくてよいが、呼び方が2つになる） |
+| D5 | 導入済みのリポジトリの allow（藤さんの必須 1） | **マージの前に**、導入済みのリポジトリの `.claude/settings.json` に `.mjs` の allow の行を足す（リポジトリごとの小さな PR。足すだけなら、この PR の前でも害は無い）。全部入ってからこの PR をマージする。プラグインは allow を足せず（`docs/tasks/archive/plugin-ai-team/plan.md` 29 行目）、SKILL.md は自動更新ですぐ届くので、順番が逆だと、健さんを呼ぶたびに確認が出る（auto モードでは止まる） | SKILL.md に、Windows は `.ps1`・Mac と Linux は `.mjs` と2つの呼び方を書く（allow の差し替えを急がなくてよいが、呼び方が2つになる） |
 
 **決めたこと（まーちゅう 2026-10-30）：D1〜D5 とも、おすすめのとおり。** 公開しているので、ほかの人の導入済みのリポジトリは README の「導入済みのリポジトリへの反映」で知らせる（この版から `.mjs` の行が要ること・足す行・足さないと起きること・古い呼び方なら Windows では今までどおり動くこと）。
 

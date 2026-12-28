@@ -18,7 +18,7 @@
 ## 背景・前提
 
 - メジェドのモデルは `claude/agents/mejed.md:5` の `model: sonnet` で決まっている。ガネーシャがメジェドを呼ぶとき（Agent ツール）に `model` を渡せば、その回だけ別のモデルで動く
-- #28 の試し：PR #29（文書のタスク）と PR #32（6ファイルにまたがる文書のタスク）で、メジェドを Haiku で呼んだ。報告の形・計画の範囲・止まる条件を守り、diff-reviewer の指摘は 1件 → 0件だった（#28 のコメント、`docs/tasks/template-backport/review.md`・`docs/tasks/light-change-path/review.md` の第1回）。コードのタスクではまだ試していない
+- #28 の試し：PR #29（文書のタスク）と PR #32（6ファイルにまたがる文書のタスク）で、メジェドを Haiku で呼んだ。報告の形・計画の範囲・止まる条件を守り、diff-reviewer の指摘は 1件 → 0件だった（#28 のコメント、`docs/tasks/archive/template-backport/review.md`・`docs/tasks/archive/light-change-path/review.md` の第1回）。コードのタスクではまだ試していない
 - まーちゅうの判断（2026-10-09。#28 のコメントに記録）：Haiku 5.5 が出たので、コードも Haiku でいける。コードのタスクでも plan.md にある程度の中身まで書いてあるので、Sonnet を呼ぶ必要が無い。既定を Haiku にし、Sonnet は計画で選んだときだけにする。#28 の本文の「案」（欄が無ければ sonnet）から向きを変えた
 - メジェドの定義（`.claude/agents/mejed.md`）は、効いていない場がある。このテンプレートのリポジトリには `.claude/` が無く、メジェドはガネーシャが呼び出しで model を指定して呼んでいる。反映先でも `.claude/` はセッションの開始時に読まれるので、反映した直後のセッションでは前の定義で動く（`README.md` の「テンプレートを直した後の反映」の「流れ」）。Agent ツールは model を渡さないと、定義のモデル、定義が無ければ親のモデルで動く。だから、モデルは呼ぶたびに明示して渡す
 - plan-writer の手順7で、承認を頼むときに伝える要点は「目的・対象ファイル・決めてほしいこと」（`claude/skills/plan-writer/SKILL.md:23`）

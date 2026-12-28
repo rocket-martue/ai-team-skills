@@ -61,7 +61,7 @@ allowed-tools:
 
 ## コンテナの中のレビュー（`-Container`）
 
-`review`（と `check`）に `-Container` を付けると、Docker のコンテナの中で健さんを動かし、`.claude/ai-team.json` の `container.test` のテストも打たせる（コンテナの中だけ `workspace-write`）。流れと理由は、このプラグインのリポジトリの `docs/tasks/codex-container/plan.md`。
+`review`（と `check`）に `-Container` を付けると、Docker のコンテナの中で健さんを動かし、`.claude/ai-team.json` の `container.test` のテストも打たせる（コンテナの中だけ `workspace-write`）。流れと理由は、このプラグインのリポジトリの `docs/tasks/archive/codex-container/plan.md`。
 
 - 前提（どれかが欠けていれば、理由と直し方を出して止まる。黙って今の `review` に戻らない）
   - リポジトリの `.claude/ai-team.json` に `container`（`setup`：準備のコマンド、`test`：テストのコマンド）がある

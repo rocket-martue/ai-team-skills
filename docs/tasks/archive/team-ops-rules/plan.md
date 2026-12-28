@@ -1,9 +1,9 @@
 # チームの決まりを運用に合わせる（#130）
 
-Closes #130 / Refs #128。決めたことの元は `docs/tasks/skill-inventory-2026-12/compare.md` の6章（2026-12-19）。
+Closes #130 / Refs #128。決めたことの元は `docs/tasks/archive/skill-inventory-2026-12/compare.md` の6章（2026-12-19）。
 
 - worktree：`C:\Temp\wt\ai-team-skills-130`（ブランチ `docs/130-team-ops-rules`）
-- このブランチには、棚卸しの文書（`docs/tasks/skill-inventory-2026-12/`）のコミットと、origin/main（#135・#136）を取り込んだマージが先に入っている。PR はこの計画の直しと一緒に1本で出す
+- このブランチには、棚卸しの文書（`docs/tasks/archive/skill-inventory-2026-12/`）のコミットと、origin/main（#135・#136）を取り込んだマージが先に入っている。PR はこの計画の直しと一緒に1本で出す
 
 ## 目的
 

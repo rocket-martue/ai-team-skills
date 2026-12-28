@@ -25,7 +25,7 @@
 ## 背景・前提
 
 - 今の流れ（`repo-files/docs/team/workflow.md`）は、承認前は Fable（`:11-14`）→ 健さん `consult`（`:15-18`）に決まっていて、`/code-review` は「まーちゅうに頼まれたときだけ回す（流れには入れない）」（`:104`）
-- 2026-10-11、#34 の 1a の承認前の確認で、健さんが Codex の使用枠の上限で2時間ほど呼べなかった（`docs/tasks/repo-specific-split/plan.md` の「承認前の確認」）
+- 2026-10-11、#34 の 1a の承認前の確認で、健さんが Codex の使用枠の上限で2時間ほど呼べなかった（`docs/tasks/archive/repo-specific-split/plan.md` の「承認前の確認」）
 - まーちゅうの決めたこと（#43 の本文とコメント。2026-10-11・12）
   - レビューの道はタスクごとに選ぶ
   - Fable を飛ばすときは、代わりに `/code-review` を計画書に1回、必ず回す
