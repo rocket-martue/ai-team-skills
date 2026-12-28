@@ -280,7 +280,7 @@ VS Code の新しいセッションを Manual モードで開いて、ガネー�
 | --- | --- |
 | `docs/team-rules.md` | チーム共通の決まり（言語・作業の進め方・待ち時間を減らす・チームの表・レビューの流れ・選び方の目安）。ガネーシャにはセッションの始めに SessionStart フックで入る。メジェドと藤さんは最初に Read で読む |
 | `agents/mejed.md`・`agents/adversary.md` | メジェドと藤さんの定義 |
-| `skills/codex/` | 健さんの呼び方と、ラッパー `scripts/invoke-codex.mjs`（Node.js。この PC では read-only・秘密情報の照らし合わせ・返事は標準出力に出すだけ。`-Container` のときはコンテナの中で動かす）。`scripts/invoke-codex.ps1` は、前の呼び方を残すための中継。`container/Dockerfile` は `-Container` のイメージ |
+| `skills/codex/` | 健さんの呼び方と、ラッパー `scripts/invoke-codex.mjs`（Node.js。この PC では read-only・秘密情報の照らし合わせ・返事は標準出力に出すだけ。`-Container` のときはコンテナの中で動かす）。`scripts/invoke-codex.ps1` は、前の呼び方を残すための中継。`container.md` は `-Container` を付けるときだけ読む手順、`container/Dockerfile` はそのイメージ |
 | `hooks/guard-code-edit.mjs` | 編集のガード。秘密情報のファイルと、リポジトリの外（メモリ・計画ファイル・scratchpad を除く）の編集だけを止める。誰が編集するかは見ない |
 | `hooks/guard-bash.mjs` | Bash のフック。健さんのラッパー（`invoke-codex.mjs`・`invoke-codex.ps1`）の本物の呼び出しだけ、確認なしで通す（allow を返すか、何も返さないかだけ。ask・deny は返さない）。本物とは、プラグインのキャッシュ（フック自身の根）かマーケットプレイスの写しの `skills/codex/scripts/` にあるもので、リンクをたどった実体で比べる。前に `cd <パス> && ` が付いてもよい。`node` とパスの間に何か入る形・引数に `;`・`&&`・`$(…)` などがつく形・偽物は、何も返さずに今の決まりに任せる |
 | `hooks/session-start.mjs` | team-rules.md をセッションの始めに入れる。`docs/team/Ganesha.md` の写しが古いときは、差し替えを伝える1行も入れる |
