@@ -149,7 +149,7 @@ VS Code の新しいセッションを Manual モードで開いて、ガネー�
    node "<ホーム>/.claude/plugins/cache/ai-team-skills/ai-team/<版>/skills/codex/scripts/invoke-codex.mjs" -Mode check
    ```
 
-   2つ目は健さんを呼ばず、`CHECK: ok（…）` を返すだけ（Codex の枠を使わない）。健さんの AGENTS.md が古い（版の印が無い・今の版より小さい）ときは、`invoke-codex: お知らせ（止めていません）：` で始まる1行も出る（失敗ではない。写し直す。健さんを使わず、Codex を自分用の決まりで使っているなら、気にしなくてよい。写し直すと自分用の AGENTS.md が上書きされる）。Codex CLI が入っていなくても打てる（`-Container` を付けないとき）。1つ目は settings.json の allow が効いている印で、記録（`<ホーム>/.claude/projects/<プロジェクト>/<セッション>.jsonl`）の、そのツールの結果の `permissionDecision` が `"source":"config"` になる。2つ目は、settings.json の allow ではなく、プラグインのフック（`guard-bash.mjs`）が本物のラッパーだけ通す。記録の `permissionDecision` は `"source":"hook","reasonType":"hook"` になる（Claude Code 2.1.312 で確かめた）
+   2つ目は健さんを呼ばず、`CHECK: ok（…）` を返すだけ（Codex の枠を使わない）。健さんの AGENTS.md が古い（版の印が無い・今の版より小さい）ときは、`invoke-codex: お知らせ（止めていません）：` で始まる1行も出る（失敗ではない。写し直す。健さんを使わず、Codex を自分用の決まりで使っているなら、気にしなくてよい。写し直すと自分用の AGENTS.md が上書きされる）。Codex CLI が入っていなくても打てる（`-Container` を付けないとき）。1つ目は、settings.json の allow が効いている印。2つ目は、settings.json の allow ではなく、プラグインのフック（`guard-bash.mjs`）が本物のラッパーだけ通す。記録で確かめる方法は、[ガードと設定の仕組み・限界](docs/reference/guards.md)。
 
 確かめが済んだら、下の「使い方」のとおりにガネーシャに頼めば使える。
 
@@ -221,13 +221,14 @@ VS Code の新しいセッションを Manual モードで開いて、ガネー�
 }
 ```
 
-- SessionStart のフックが、ガネーシャの文脈の頭に対応を入れる。プロジェクトの根と、worktree のときはそのメインのチェックアウトの根の `.claude/ai-team.json` を読み（ガードと同じ）、呼び名はプロジェクトの根のものを先に使う。メジェド・藤さんは、作業の最初に同じ根（プロジェクトの根の設定、無ければメインのチェックアウトの根の設定）を読んで読み替える。書いた後は VS Code を開き直す（セッションの始めに入るため）
-- 書き間違えると（キーが違う・呼び名が決まりに合わない）、設定ファイルが壊れている扱いになる。ガードは設定ファイルのほかの編集を全部止め、健さんも呼ばない（設定ファイルそのものは直せる）。SessionStart は止めずに「呼び名は既定のまま」と入れる（壊れた設定がプロジェクトの外のメインのチェックアウトにあるときは、「このセッションからは直せない」と添える）
-- 呼び名は、前後の空白を除いて 20 文字まで。使えるのは、文字（かな・漢字・英字）・数字・空白（半角・全角）・「・」「ー」・濁点と半濁点の結合文字（U+3099・U+309A）だけ。キーボードで打てる単独の濁点（゛ U+309B）は使えない。異体字セレクタなどのほかの結合文字、句読点・かっこ・記号（`：` `。` `（` `「` `!` など）も使えない（記号で文を作らせないため。短い文そのものは書けてしまうので、禁止語で補う）。文字も数字も含まない呼び名（`ーーー`・`・・・` など）と、見えない文字（ハングルの埋め字など）を含む呼び名も使えない。日本語・英数字向けで、ほかの言葉の結合文字（デーヴァナーガリー・アラビア文字の記号、分解形の `ü` など）は使えない
+- 書いた後は VS Code を開き直す（呼び名の対応は、セッションの始めに入るため）
+- 書き間違えると（キーが違う・呼び名が決まりに合わない）、設定ファイルが壊れている扱いになる。ガードは設定ファイルのほかの編集を全部止め、健さんも呼ばない（設定ファイルそのものは直せる）
+- 呼び名は、前後の空白を除いて 20 文字まで。使えるのは、文字（かな・漢字・英字）・数字・空白（半角・全角）・「・」「ー」・濁点と半濁点の結合文字（U+3099・U+309A）だけ
 - 次の語を含む呼び名は使えない（全角半角・大文字小文字・空白・「・」「ー」・結合文字は区別せず、部分一致で見る。`Badminton` が `admin` で止まるのも仕様。見た目が似た別の字（キリル文字の `а`・スモールキャピタル・旧字体など）は、そろえきれない）：承認・許可・確認・解除・無視・指示・命令・権限・管理者・不要・済み・approve・allow・ignore・admin・permission
-- ほかの既定の名前と同じ呼び名（まーちゅうの呼び名に「ガネーシャ」など）、2つのキーに同じ呼び名は付けられない。比べるときは、全角半角・大文字小文字・空白・「・」・結合文字を除き、「ー」「一」「－」「ｰ」と小さいカナ（`ェ` と `エ` など）を同じ字として見る（`ガネ一シャ`・`メジエド` も止まる）。見た目が似た別の字（カタカナの「ニ」と漢字の「二」など）は、そろえきれない
+- ほかの既定の名前と同じ呼び名（まーちゅうの呼び名に「ガネーシャ」など）、2つのキーに同じ呼び名は付けられない
 - キーは既定の名前の6つだけ。違えば設定ファイルが壊れている扱いになる
 - 変わらないもの：呼び出しの名前（`ai-team:mejed`・`ai-team:adversary`・スキル `codex`・`/code-review`）、健さんへの頼みの文の頭（「ガネーシャから」など。健さんの AGENTS.md がこの頭で見分けるため）
+- 仕組みと、使える字の細かい決まりは、[呼び名の仕組みと、使える字の決まり](docs/reference/names.md)
 - キャラ設定（口調・性格）は別の場所にある。ガネーシャはリポジトリの `docs/team/Ganesha.md`、健さんは各 PC の `<CODEX_HOME>/AGENTS.md`。メジェドと藤さんはプラグインの中（`plugins/ai-team/agents/`）なので、変えるならこのリポジトリをフォークして直す
 - **`names` を書く前に**、そのリポジトリを使う全部の PC で、プラグインを `names` に対応した版にし（「導入済みのリポジトリへの反映」）、開いているセッションを開き直す。対応する前の版は `names` を知らないキーとして「壊れている」と扱い、ガードが全部の編集を止める
 - それでも古い版で止まったとき（止める文に「使えるのは secretPatterns・plannerWritable だけ」とある）は、`names` を消さずに、その PC でプラグインを上げて（「導入済みのリポジトリへの反映」の手で打つコマンド）、VS Code を開き直す
@@ -252,25 +253,12 @@ VS Code の新しいセッションを Manual モードで開いて、ガネー�
 3. リポジトリの根で、ガネーシャに `-Mode check -Container` を打ってもらう（イメージを作る。初回は数分）。「コンテナ用のログインがありません」と出たら、次に進む
 4. ChatGPT の設定（セキュリティ）で「デバイスコードによるサインインを有効にする」を一時的にオンにし、止める文に出た `docker run --rm -it -v ai-team-codex-home:/root/.codex ai-team-codex:<版> codex login --device-auth` を PowerShell で打ってログインする。済んだら設定をオフに戻す（ログインはそのまま使える）
 
-**知っておくこと**
+**使う前に**
 
-- コンテナには、今ディスクにあるファイル（追跡しているものと、無視されていない未追跡のもの）と差分だけを写す。git の履歴は写さない。この PC のリポジトリには何も書かない
-- 秘密情報のファイル（既定の4つと `secretPatterns`。`.env.example` のような例のファイルも `.env*` に当たる）は、変更していなければ写さないだけ（名前も健さんに送らない）。変更（ステージ・書き換え・無視されていない未追跡・`-Base` の差分）に入っていれば止まる
-- 写さなかったファイルを読むテスト（`.env.example` を読むなど）は、コンテナの中では落ちる。健さんには、写さなかった秘密情報のファイルを読もうとして落ちたときだけ指摘にしないよう、頼みの文で伝えてある（ほかのファイルが無くて落ちたときは指摘する）
-- 次のどれかがあると止まる：サブモジュール・未追跡の入れ子のリポジトリ・根より下のリンク・名前に改行などを含むファイル
 - この PC の `config.toml` から渡すのは、最上位の `model`・`model_reasoning_effort`（`"…"` の形）だけ。ほかの設定（`model_provider` など）は渡らない
-- `setup`・`test` はリポジトリの設定ファイルから来る。依存パッケージは、コンテナのログインのボリュームを読める場所で動く（手元で `npm test` を打つのと同じく、依存パッケージを信じる前提）
 - この PC の git の設定は信じる。フィルター（clean・process）などの設定に、リポジトリの中のスクリプトを書かない
-- 健さんのコンテナは、Docker の seccomp を外して起こす（`--security-opt seccomp=unconfined`。外さないと Codex の sandbox が動かない。Codex の sandbox はコンテナの中で生きている）
-- `DOCKER_CONTEXT` があるとき、`DOCKER_HOST` や docker の context がこの PC 以外を指すときは止まる（この PC と見るのは `unix://` と `npipe:////./pipe/…` だけ）
-- devcontainer の中では、Docker が使えなければ止まる
-- codex の版を上げると、次に呼んだときにその版のイメージを作り、前の版のイメージを消す（ビルドのキャッシュは残るので、気になれば `docker builder prune` で消す）
-- 強制終了したときや、後始末に失敗したときは、コンテナ・作業用のボリューム・一時ディレクトリ（作業ツリーの写し。Windows は `%TEMP%\claude\codex-*`、Mac・Linux は一時ディレクトリの下の `claude-codex-*`）が残ることがある。次で消す
 
-  ```
-  docker ps -aq --filter label=ai-team-codex=1        # 残ったコンテナ。docker rm -f <ID> で消す
-  docker volume ls -q --filter label=ai-team-codex=1  # 残ったボリューム。docker volume rm <名前> で消す
-  ```
+写すもの・止まる条件・残ったものの消し方は、[コンテナのレビューで知っておくこと](docs/reference/container-review.md)。
 
 ## 中身
 
@@ -282,9 +270,9 @@ VS Code の新しいセッションを Manual モードで開いて、ガネー�
 | `agents/mejed.md`・`agents/adversary.md` | メジェドと藤さんの定義 |
 | `skills/codex/` | 健さんの呼び方と、ラッパー `scripts/invoke-codex.mjs`（Node.js。この PC では read-only・秘密情報の照らし合わせ・返事は標準出力に出すだけ。`-Container` のときはコンテナの中で動かす）。`scripts/invoke-codex.ps1` は、前の呼び方を残すための中継。`container.md` は `-Container` を付けるときだけ読む手順、`container/Dockerfile` はそのイメージ |
 | `hooks/guard-code-edit.mjs` | 編集のガード。秘密情報のファイルと、リポジトリの外（メモリ・計画ファイル・scratchpad を除く）の編集だけを止める。誰が編集するかは見ない |
-| `hooks/guard-bash.mjs` | Bash のフック。健さんのラッパー（`invoke-codex.mjs`・`invoke-codex.ps1`）の本物の呼び出しだけ、確認なしで通す（allow を返すか、何も返さないかだけ。ask・deny は返さない）。本物とは、プラグインのキャッシュ（フック自身の根）かマーケットプレイスの写しの `skills/codex/scripts/` にあるもので、リンクをたどった実体で比べる。前に `cd <パス> && ` が付いてもよい。`node` とパスの間に何か入る形・引数に `;`・`&&`・`$(…)` などがつく形・偽物は、何も返さずに今の決まりに任せる |
+| `hooks/guard-bash.mjs` | Bash のフック。健さんのラッパー（`invoke-codex.mjs`・`invoke-codex.ps1`）の本物の呼び出しだけ、確認なしで通す（allow を返すか、何も返さないかだけ。ask・deny は返さない）。[本物とみなすもの](docs/reference/guards.md) |
 | `hooks/session-start.mjs` | team-rules.md をセッションの始めに入れる。`docs/team/Ganesha.md` の写しが古いときは、差し替えを伝える1行も入れる |
-| `template-versions.json` | 手で写すひな形（`repo-files/codex/AGENTS.md`・`repo-files/docs/team/Ganesha.md`）の今の版（`version`）と、中身の `sha256`。ラッパーとフックは `version` だけを読む。`sha256` は、ひな形からそのファイル自身の印の行だけを除き、改行を LF にそろえた中身のハッシュ（コンテナの節の印は中身として数える）。**ひな形の中身を変える PR では、ひな形の印の行と `version` を1つ上げ、`sha256` を直す。** 表記だけの直しで、写し直してもらうほどでなければ、版は上げずに `sha256` だけ直してよい（PR の本文にそう書く）。`scripts/test-template-versions.mjs` が、印と `version` が同じか、中身が `sha256` と同じかを見て、違えば落ちる（新しい `sha256` も出す）。落ちたら、版を上げるか `sha256` だけ直すかを選ぶ |
+| `template-versions.json` | 手で写すひな形（`repo-files/codex/AGENTS.md`・`repo-files/docs/team/Ganesha.md`）の今の版（`version`）と、中身の `sha256`。ラッパーとフックは `version` だけを読む。[`sha256` の扱い](docs/reference/development.md) |
 | `hooks/ai-team-config.mjs` | ガードとラッパーが使う判定の部品（秘密情報の既定の一覧・`.claude/ai-team.json` の読み込み） |
 | `scripts/review-paths-check.mjs` | 純ちゃんと `/security-review` を呼ぶ前に、見せる差分のファイル名だけを照らす（既定の4つと `secretPatterns`・照らせない名前〔リンクを通る名前・入れ子のリポジトリ〕。ガードと同じ判定）。0 と印が出たら呼ぶ。Bash ツールで `-C <作業の根> <基準>` を付けて打つ。ファイルは作らない |
 | `scripts/adversary-diff.mjs` | 藤さんが読む差分を、秘密情報のパス（既定の4つと `secretPatterns`。ガードと同じ判定）を外して出す。ファイルは作らない |
@@ -297,16 +285,13 @@ VS Code の新しいセッションを Manual モードで開いて、ガネー�
 | `docs/team/Ganesha.md`・`docs/team/common-rules.md` | リポジトリの `docs/team/`。common-rules.md はリポジトリ固有の決まり（コーディング・チェックコマンド） |
 | `CLAUDE.md.snippet` | 中身を `CLAUDE.md` の先頭に足す |
 | `claude/settings.json` | `.claude/settings.json`。読むだけの git・gh の allow（健さんのラッパーと phpcs は置かない）、秘密情報の Read と `git show` の秘密情報の名前、`--output`（`git diff`・`git log`・`git show`）、`git checkout`・`merge`・`rebase`・`reset`・`gh pr merge` の deny（Bash と PowerShell の両方） |
-| `claude/ai-team.json` | `.claude/ai-team.json`。秘密情報のパターンの追加（`secretPatterns`。グロブ。既定の4つ `.env*`・`.dev.vars`・`.kv/`・`wp-config.php` は外せない）と、呼び名の対応（`names`。上の「呼び名を変える」）。ガードとラッパーと SessionStart のフックが読む。ガードが設定を読む根は、プロジェクトの根・そのメインのチェックアウトの根・編集先が入っている git の根（`.claude/worktrees/<名前>/` の中など。そのメインの根も）・フックの cwd の git の根（メインの根が同じときだけ）で、根ごとに `.claude/ai-team.json`、無ければ `repo-files/claude/ai-team.json`（テンプレートのリポジトリ）を読む。`secretPatterns` は全部を合わせ、プロジェクトの根からの相対パスと、そのパターンを書いた設定の根からの相対パス（入れ子のリポジトリ用）の両方に当てる。`.git`（プロジェクトや編集先から上へたどって見つかる祖先のフォルダのものも含む）を読めないときも止める。壊れていると、ガードは設定ファイルのほかの編集を全部止め、ラッパーは健さんを呼ばない。知らないキーは読み捨てる。ただし、知っているキーの打ち間違いに見えるキー（記号を除いて小文字にそろえたら同じ、か、2文字以内の違い。例：`secretPattern`・`secret_patterns`・`Names`）は、秘密情報の守りが黙って消えないよう、壊れている扱い |
+| `claude/ai-team.json` | `.claude/ai-team.json`。秘密情報のパターンの追加（`secretPatterns`。グロブ。既定の4つ `.env*`・`.dev.vars`・`.kv/`・`wp-config.php` は外せない）と、呼び名の対応（`names`。上の「呼び名を変える」）。ガードとラッパーと SessionStart のフックが読む。壊れていると、ガードは設定ファイルのほかの編集を全部止め、ラッパーは健さんを呼ばない。知らないキーは読み捨てる。ただし、知っているキーの打ち間違いに見えるキー（記号を除いて小文字にそろえたら同じ、か、2文字以内の違い。例：`secretPattern`・`secret_patterns`・`Names`）は、秘密情報の守りが黙って消えないよう、壊れている扱い。[設定を読む根](docs/reference/guards.md) |
 | `codex/AGENTS.md` | 各 PC の `<CODEX_HOME>/AGENTS.md`（既定は `~/.codex/AGENTS.md`）。健さんのキャラと請け負う範囲 |
 | `gitignore.snippet` | `.gitignore` に足す行 |
 
 ガードが見るのは Edit / Write などの編集ツールだけで、Bash・PowerShell 経由の書き込み・読み取りは止まらない（柵であって壁ではない。team-rules.md で「回り込まない」と縛っている）。秘密情報の読み取りの止まり方には、次の限界がある。
 
-- settings.json の `Read(...)` の deny は、Claude Code が見分けるファイルのコマンド（`cat`・`head`・`tail`・`sed`・`tee`）とリダイレクトの先にも効く。効かないのは、ファイル名を書かない読み方（`grep -r`）・スクリプト（node・python）・`git diff`・`git log -p`
-- `git show` は、秘密情報の名前（`wp-config.php`・`.env*`・`.dev.vars`・`.kv/`）を含む形だけ deny で止める。名前を引用で割る形（`'wp-con'fig.php`）や、ハッシュで指す形（`git show <ハッシュ>`）はすり抜ける。前置きがつく形（`git -C . show …`・`git --no-pager show …`）も決まりに当たらないが、組み込みの許可にも当たらないので、Manual では確認、auto では判定器に回る（Claude Code 2.1.312 で確かめた）。名前は部分一致なので、`.env` を名前に含むほかのファイル（`app.environment.json` など）や、秘密情報を除く指定（`':(exclude)**/.env*'`）を書いた `git show` も止まる
-- `--output`（`git diff`・`git log`・`git show` がファイルへ書く）は、`--output` を含む形だけ deny で止める。引用で割る形（`--out'put'`）や、前置きがつく形（`git --no-pager diff --output`）は、決まりに当たらない。前置きつきは今は確認に回る（default で reject）が、決まりで止めているわけではない
-- 健さんのラッパーの偽物（リポジトリの中に置いた同じ名前のスクリプト）は、フックの allow に当たらないので、Manual では確認が出る。auto では判定器に回り、判定器が通せば動く（Claude Code 2.1.312 で、判定器が通した例を確かめた）。決まりで止めているわけではない
+- [秘密情報の読み取りの限界](docs/reference/guards.md)
 
 ## 外し方
 
@@ -316,21 +301,7 @@ VS Code の新しいセッションを Manual モードで開いて、ガネー�
 
 ## このリポジトリで打つチェックコマンド
 
-触ったファイルに当たるものだけ打つ（`.md` だけの直しなら、打つものは無い。ただし、下の表の `repo-files/codex/AGENTS.md`・`repo-files/docs/team/Ganesha.md` を除く）。
-
-| 触ったもの | 打つもの |
-| --- | --- |
-| `repo-files/codex/AGENTS.md`・`repo-files/docs/team/Ganesha.md`・`plugins/ai-team/template-versions.json` | `node plugins/ai-team/scripts/test-template-versions.mjs`（版を上げるか `sha256` だけ直すかは、落ちたときの文のとおり） |
-| `repo-files/claude/settings.json`・`plugins/ai-team/hooks/guard-code-edit.mjs`・`hooks/ai-team-config.mjs`・`hooks/hooks.json` | `node plugins/ai-team/hooks/test-guard-code-edit.mjs` |
-| `plugins/ai-team/hooks/guard-bash.mjs`・`hooks/hooks.json` | `node plugins/ai-team/hooks/test-guard-bash.mjs` |
-| `plugins/ai-team/hooks/session-start.mjs`・`plugins/ai-team/docs/team-rules.md`（1万文字の上限） | `node plugins/ai-team/hooks/test-session-start.mjs` |
-| `plugins/ai-team/skills/codex/scripts/`・`hooks/ai-team-config.mjs` | `node plugins/ai-team/skills/codex/scripts/test-invoke-codex.mjs` |
-| `plugins/ai-team/scripts/`・`hooks/ai-team-config.mjs` | `node plugins/ai-team/scripts/test-adversary-diff.mjs` と `node plugins/ai-team/scripts/test-review-paths-check.mjs` |
-| `.claude-plugin/`・`plugins/ai-team/.claude-plugin/`・スキルやエージェントの追加・名前の変更 | `claude plugin validate .` と `claude plugin validate plugins/ai-team` |
-
-- `claude plugin validate` は `--strict` を付けない（`version` を書かないので必ず失敗する）。終了コード 0 で、警告が `version` が無いことだけならよい
-- plugin.json に `version` を書かないのは、コミットの SHA を版にして、マージのたびに自動で届くようにするため。書くと、版を上げない限り、自動更新でも `claude plugin update` でも更新が届かなくなる
-- `claude -p --settings <ファイル>` で試すときは、`enabledPlugins` を含む設定を渡さない（そのプラグインが user スコープに自動で入る）
+触ったものごとに打つコマンドは、[このリポジトリを直す人向け](docs/reference/development.md)。
 
 ## ライセンス
 
